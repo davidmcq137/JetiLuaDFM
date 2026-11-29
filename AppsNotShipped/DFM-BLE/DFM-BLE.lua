@@ -35,6 +35,8 @@
           (timer library, firmware 6.05 on, DC/DS-24 II only)
      0.10 TXs without the timer library (DS-24 I, older firmware) get two
           timers of DFM-BLE's own, on the same sensor
+     0.11 the 8 free switches become 3 with fixed jobs: panel, brake
+          release, gear up
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -44,7 +46,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.10"
+local appVersion = "0.11"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -69,7 +71,8 @@ local MAX_LABEL, MAX_UNIT = 31, 7
 -- likely to pick. If JETI assigns DFM a manufacturer id, only these
 -- constants change (and the iOS app's).
 --   0xDF01 "TX controls": P1-P8 as params 1-8
---   0xDF02 "TX switches": the switches picked in the menu, box i = param i
+--   0xDF02 "TX switches": the switches given a job in the menu (JOBS below),
+--          param = job
 --   0xDF03 "TX timers": the TX's timers 1-10, param = timer number, in
 --          seconds with 1 decimal (int22, signed). Read only, with JETI's
 --          timer library (6.05 on, DC/DS-24 II only; absent elsewhere).
@@ -90,8 +93,26 @@ local TIMER_TYPE, TIMER_DEC = 4, 1 -- int22, tenths of a second
 -- can't tell the difference. Set OWN_TIMERS_TEST to use them on a 24 II.
 local N_OWN = 2
 local OWN_TIMERS_TEST = false
-local N_PROP, N_SWITCH = 8, 8
+local N_PROP = 8
 local CTL_TYPE, CTL_DEC = 1, 1 -- int14 with one decimal: -100.0 to 100.0 %
+
+-- The switches' jobs: JOBS[i] is param i of "TX switches" (4-8 are free for
+-- later). Each is whichever control the pilot picks; the iOS app goes by the
+-- param. The EX label tells the rest, "<name> <kind> (<control>)", such as
+-- "Panel 3-pos (Sc)"; kind is "2-pos", "3-pos" or "prop" (see setSwitch). Keep
+-- the label to 17 characters, all that fits in one EX packet with the "%".
+--   Panel: must be assigned as proportional, so a 3-position switch gives
+--     -100, 0 and 100 (a plain switch gives only -100 and 100). A plain
+--     assignment is refused, which keeps it free for the idea below.
+--   Brake, Gear: on/off, 100 at the position the pilot picked, else -100.
+--     They mark the runway for the iOS app's ILS.
+-- For later, not implemented here or in the iOS app: a "3-pos" panel switch
+-- picks panel 1, 2 or 3; a "2-pos" one (a plain assignment, of a momentary
+-- button or lever) could step to the next panel at each flick, round robin,
+-- for any number of panels. That is what the kind in the label is for.
+local JOBS = {{name = "Panel", text = "Panel switch", key = "swPanel", prop = true},
+	      {name = "Brake", text = "Brake release", key = "swBrake"},
+	      {name = "Gear", text = "Gear up", key = "swGear"}}
 
 local emulator = false
 local crcFn          -- function(data) -> CRC-16, or nil for no CRC; set in init
@@ -103,7 +124,9 @@ local sensorKey = ""  -- the sensor list as a string, to notice changes
 local nValues = 0
 local nReal = 0       -- real sensors (not TX controls), to rescan while none
 local ctlOn = true    -- send the TX controls
-local ctlSwitches = {} -- [i] = SwitchItem from the menu's switch box i, or nil
+-- JOBS' switches: item (SwitchItem), control ("Sc") and kind ("3-pos"), all
+-- nil when unassigned
+local ctlSwitches = {}
 local timerEntry      -- the "TX timers" sensor, or nil if there are none
 local timerKey = ""   -- its timers and labels as a string, to notice changes
 -- DFM-BLE's own timers: on, start (s), down, run and reset switches (saved),
@@ -236,6 +259,40 @@ end
 --------------------------------------------------------------------------------
 -- sensors
 
+-- JETI's dialog makes a switch assigned as proportional "PC": 0 to 100. This
+-- gives the same control as "P": -100 to 100, inverted if it was. Returns the
+-- item itself if that isn't needed, or if the TX can't make it (no
+-- createSwitch before 5.01, or a control it doesn't know).
+local function twoWay(item, info)
+   local mode = info.mode or ""
+   if not (info.proportional and mode:find("C") and system.createSwitch) then
+      return item
+   end
+   local new = system.createSwitch(info.label:upper(), mode:find("I") and "PI" or "P")
+   local newInfo = new and system.getSwitchInfo(new)
+   if newInfo and newInfo.assigned then return new end
+   return item
+end
+
+-- Takes the switch picked for job i (nil or unassigned for none). Returns it
+-- as it will be read, or nil for none, and whether it was refused.
+local function setSwitch(i, item)
+   local s = {}
+   local info = item and system.getSwitchInfo(item)
+   local assigned = info and info.assigned
+   local refused = assigned and JOBS[i].prop and not info.proportional
+   if assigned and not refused then
+      s.item = twoWay(item, info)
+      s.control = info.label or "?"
+      -- how the pilot assigned it, not how many positions it has
+      if not info.proportional then s.kind = "2-pos"
+      elseif s.control:find("^P%d") then s.kind = "prop"
+      else s.kind = "3-pos" end
+   end
+   ctlSwitches[i] = s
+   return s.item, refused
+end
+
 -- Adds the TX controls sensors to the list; returns how many values
 local function addControls(list, keys)
    if not ctlOn then return 0 end
@@ -249,12 +306,11 @@ local function addControls(list, keys)
    keys[#keys + 1] = "ctl"
    local sw = {id = CTL_SWITCH_ID, pid = string.pack("<I4", CTL_SWITCH_ID),
 	       name = "TX switches", values = {}, ctl = "switch"}
-   for i = 1, N_SWITCH do
-      local item = ctlSwitches[i]
-      local info = item and system.getSwitchInfo(item)
-      -- unassigned boxes are left out; the others keep their param
-      if info and info.assigned then
-	 local label = (info.label and info.label ~= "") and info.label or ("Sw" .. i)
+   for i, job in ipairs(JOBS) do
+      local s = ctlSwitches[i]
+      -- an unassigned switch is left out; the others keep their param
+      if s.item then
+	 local label = string.format("%s %s (%s)", job.name, s.kind, s.control)
 	 sw.values[#sw.values + 1] = {param = i, label = label, unit = "%",
 				      dec = CTL_DEC, type = CTL_TYPE}
 	 keys[#keys + 1] = "sw" .. i .. ":" .. label
@@ -427,7 +483,7 @@ local function sendValues(now)
 	    raw, dec, typ = ctlRaw(props[v.param])
 	 elseif e.ctl == "switch" then
 	    -- the item from the menu now, in case it changed since the scan
-	    local item = ctlSwitches[v.param]
+	    local item = ctlSwitches[v.param].item
 	    raw, dec, typ = ctlRaw(item and system.getInputsVal(item))
 	 elseif e.ctl == "timer" and v.own then
 	    raw, dec, typ = round(ownTime(v.own, now) / 100), TIMER_DEC, TIMER_TYPE
@@ -713,13 +769,21 @@ local function initForm(sub)
       end)
       form.addRow(1)
       form.addLabel({label = "Sends P1-P8, plus these switches:", font = FONT_MINI})
-      for i = 1, N_SWITCH do
+      for i, job in ipairs(JOBS) do
 	 form.addRow(2)
-	 form.addLabel({label = "Switch " .. i})
-	 form.addInputbox(ctlSwitches[i], true, function(item)
-	       ctlSwitches[i] = item
-	       system.pSave("ctlSw" .. i, item)
+	 form.addLabel({label = job.text})
+	 local swBox
+	 -- brake and gear are on/off, so no proportional for them
+	 swBox = form.addInputbox(ctlSwitches[i].item, job.prop == true, function(item)
+	       local used, refused = setSwitch(i, item)
+	       system.pSave(job.key, used) -- nil (none, or refused) deletes it
 	       rescanWanted = true
+	       if refused then
+		  system.messageBox("Must be proportional")
+		  form.reinit(3)
+	       elseif used and used ~= item then
+		  form.setValue(swBox, used)
+	       end
 	 end)
       end
       if not hasTimerLib() then
@@ -894,7 +958,7 @@ local function init()
    emulator = emflag ~= 0
    crcFn, crcSource = chooseCrc()
    ctlOn = system.pLoad("ctlOn", 1) == 1
-   for i = 1, N_SWITCH do ctlSwitches[i] = system.pLoad("ctlSw" .. i) end
+   for i, job in ipairs(JOBS) do setSwitch(i, system.pLoad(job.key)) end
    for n = 1, N_OWN do
       local function load(key, default) return system.pLoad("tm" .. n .. key, default) end
       ownTimers[n] = {on = load("On", 0) == 1, start = load("Start", 0),
