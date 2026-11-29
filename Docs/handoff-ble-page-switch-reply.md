@@ -17,14 +17,15 @@ Sensor 0xDF02A41F "TX switches", as before: int14, 1 decimal, `%`, every
 
 | Param | Job | Label | Value |
 |---|---|---|---|
-| 1 | panel | `Panel 3-pos (Sc)` | -100.0, 0.0 or 100.0 |
-| 1 | panel, on a stick or slider | `Panel prop (P5)` | -100.0 to 100.0 |
-| 2 | brake release | `Brake 2-pos (Sa)` | 100.0 = on, else -100.0 |
-| 3 | gear up | `Gear 2-pos (Sg)` | 100.0 = on, else -100.0 |
+| 1 | panel | `Panel 3-pos (S?)` | -100.0, 0.0 or 100.0 |
+| 1 | panel, on a stick or slider | `Panel prop (P?)` | -100.0 to 100.0 |
+| 2 | brake release | `Brake 2-pos (S?)` | 100.0 = on, else -100.0 |
+| 3 | gear up | `Gear 2-pos (S?)` | 100.0 = on, else -100.0 |
 | 4-8 | free for later jobs | | |
 
-- **Go by the param.** The switch can be any control the pilot picks; its
-  name in the label is only for display.
+- **Go by the param.** Any slot can have any switch (Sa to Sj, or another
+  control): `S?` and `P?` above stand for whatever the pilot picked. Its
+  name in the label is only for display; never tie a job to a switch.
 - **Unassigned is left out** of Describe and Values, and the others keep
   their params. With none assigned (or "Send TX controls" off) there is no
   "TX switches" sensor.

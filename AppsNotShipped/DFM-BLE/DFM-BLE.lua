@@ -97,10 +97,11 @@ local N_PROP = 8
 local CTL_TYPE, CTL_DEC = 1, 1 -- int14 with one decimal: -100.0 to 100.0 %
 
 -- The switches' jobs: JOBS[i] is param i of "TX switches" (4-8 are free for
--- later). Each is whichever control the pilot picks; the iOS app goes by the
--- param. The EX label tells the rest, "<name> <kind> (<control>)", such as
--- "Panel 3-pos (Sc)"; kind is "2-pos", "3-pos" or "prop" (see setSwitch). Keep
--- the label to 17 characters, all that fits in one EX packet with the "%".
+-- later). Any job can have any control: no switch is tied to one, and the
+-- iOS app goes by the param. The EX label tells the rest, "<name> <kind>
+-- (<control>)", where control is what the pilot picked; kind is "2-pos",
+-- "3-pos" or "prop" (see setSwitch). Keep the label to 17 characters, all
+-- that fits in one EX packet with the "%".
 --   Panel: must be assigned as proportional, so a 3-position switch gives
 --     -100, 0 and 100 (a plain switch gives only -100 and 100). A plain
 --     assignment is refused, which keeps it free for the idea below.
@@ -124,8 +125,8 @@ local sensorKey = ""  -- the sensor list as a string, to notice changes
 local nValues = 0
 local nReal = 0       -- real sensors (not TX controls), to rescan while none
 local ctlOn = true    -- send the TX controls
--- JOBS' switches: item (SwitchItem), control ("Sc") and kind ("3-pos"), all
--- nil when unassigned
+-- JOBS' switches: item (SwitchItem), control (its name on the TX) and kind
+-- ("3-pos"), all nil when unassigned
 local ctlSwitches = {}
 local timerEntry      -- the "TX timers" sensor, or nil if there are none
 local timerKey = ""   -- its timers and labels as a string, to notice changes
