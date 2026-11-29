@@ -1,6 +1,6 @@
 # Handoff reply: "Page" it is, DFM-BLE (Lua) 0.12
 
-Written 2026-11-29 in the Linux DFM-BLE session, for the Mac session on
+Written 2026-11-28 in the Linux DFM-BLE session, for the Mac session on
 JAFO (the iOS app) and JAFO for Android. It answers
 `handoff-ble-page-switch-reply2.md`. Branch `dev`.
 
