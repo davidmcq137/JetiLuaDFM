@@ -37,6 +37,8 @@
           timers of DFM-BLE's own, on the same sensor
      0.11 the 8 free switches become 3 with fixed jobs: panel, brake
           release, gear up
+     0.12 the panel switch is called the page switch, as in the iOS app (a
+          panel there is an InsP panel); its saved key stays swPanel
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -46,7 +48,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.11"
+local appVersion = "0.12"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -102,16 +104,17 @@ local CTL_TYPE, CTL_DEC = 1, 1 -- int14 with one decimal: -100.0 to 100.0 %
 -- (<control>)", where control is what the pilot picked; kind is "2-pos",
 -- "3-pos" or "prop" (see setSwitch). Keep the label to 17 characters, all
 -- that fits in one EX packet with the "%".
---   Panel: must be assigned as proportional, so a 3-position switch gives
---     -100, 0 and 100 (a plain switch gives only -100 and 100). A plain
---     assignment is refused, which keeps it free for the idea below.
+--   Page: changes the glasses page. Must be assigned as proportional, so a
+--     3-position switch gives -100, 0 and 100 (a plain switch gives only -100
+--     and 100). A plain assignment is refused, which keeps it free for the
+--     idea below.
 --   Brake, Gear: on/off, 100 at the position the pilot picked, else -100.
 --     They mark the runway for the iOS app's ILS.
--- For later, not implemented here or in the iOS app: a "3-pos" panel switch
--- picks panel 1, 2 or 3; a "2-pos" one (a plain assignment, of a momentary
--- button or lever) could step to the next panel at each flick, round robin,
--- for any number of panels. That is what the kind in the label is for.
-local JOBS = {{name = "Panel", text = "Panel switch", key = "swPanel", prop = true},
+-- For later, not implemented here or in the iOS app: a "3-pos" page switch
+-- picks page 1, 2 or 3; a "2-pos" one (a plain assignment, of a momentary
+-- button or lever) could step to the next page at each flick, round robin,
+-- for any number of pages. That is what the kind in the label is for.
+local JOBS = {{name = "Page", text = "Page switch", key = "swPanel", prop = true},
 	      {name = "Brake", text = "Brake release", key = "swBrake"},
 	      {name = "Gear", text = "Gear up", key = "swGear"}}
 
