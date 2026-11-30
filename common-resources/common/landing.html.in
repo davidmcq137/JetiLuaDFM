@@ -52,8 +52,6 @@
               <input type="submit"
                      value="If you wish to contribute to our hosting costs, click here to donate with PayPal"
                      style="margin: 0; border: 0; font-size: 105%" />
-
-	      <img alt="" border="0" src="https://www.paypal.com/en_US/i/scr/pixel.gif" width="1" height="1" />
 	    </form>
           </div>
         </div>
@@ -213,6 +211,7 @@
         </p>
         <h4>Disclaimer</h4>
         <p class="lp-indent">The apps are provided "as-is" under the MIT open source license, and you are soley responsible to determine if they are suitable for your own purposes, and for their safe and prudent operation. We do not offer any guarantee and will not accept any liability for their use.</p>
+        <p class="lp-indent"><a href="/privacy">Privacy policy</a> (this website and the JAFO app)</p>
       </div>
     </div>
   </body>

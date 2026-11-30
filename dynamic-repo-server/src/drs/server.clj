@@ -51,6 +51,13 @@
   [request]
   (ring-resp/resource-response "common/landing.html"))
 
+;; One policy for the website and JAFO. The app stores link to /privacy: keep
+;; this address working
+(defn privacy
+  [request]
+  (-> (ring-resp/resource-response "common/privacy.html")
+      (ring-resp/content-type "text/html; charset=utf-8")))
+
 (defn maps-app
   [request]
   {:status  200
@@ -513,6 +520,7 @@
         "maps/"           (bring/resources {:prefix "maps/"})
         "staticmap"       #'get-static-map
         "app/"            {[:appname] {true (bidi/tag #'do-app-file :app-file)}}
+        "privacy"         {"" #'privacy, "/" #'privacy}
         "common/"         (bring/resources {:prefix "common/"})
         "staticrepo/"     {[:reponame "/Apps.json"]
                            {true (bidi/tag #'do-static-repo-apps-json :sr-apps-json)}}

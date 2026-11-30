@@ -1521,7 +1521,8 @@
                           (dl/download-string
                            (encode-db-for-save @conn)
                            (db-filename)))}]
-     (upload-db-box)]]])
+     (upload-db-box)
+     [:a {:href "/privacy" :target "_blank"} "Privacy policy"]]]])
 
 (rum/defc datoms-table-eavt [ds]
   [:table

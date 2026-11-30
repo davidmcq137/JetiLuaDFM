@@ -1220,7 +1220,8 @@
       (panel-list* selected-panel panels)
       #_(panel-list selected-panel)
       
-      (app-controls w h)]
+      (app-controls w h)
+      [:p [:a {:href "/privacy" :target "_blank" :style {:color "inherit"}} "Privacy policy"]]]
      [:div {}
       [:div.composite
        {:style (cond-> {:width (str (* w draw-scale disp-scale) "px")
