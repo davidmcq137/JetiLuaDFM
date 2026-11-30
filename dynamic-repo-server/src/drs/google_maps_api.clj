@@ -35,6 +35,32 @@
       (some? more)       (throw (ex-info "Multiple results" {:r r :more more}))
       :else              r)))
 
+(defn get-timezone
+  "Time zone at lat,lng as {:id \"America/New_York\" :utc_offset -18000}:
+  seconds east of UTC in standard time, DST not included. nil if it can't be
+  looked up: the pilot's download must not fail for this.
+  Needs the Time Zone API enabled for the key."
+  [lat lng]
+  (try
+    (let [{:strs [status rawOffset timeZoneId errorMessage]}
+          (-> "https://maps.googleapis.com/maps/api/timezone/json"
+              (client/get
+               {:as :byte-array
+                :conn-timeout 5000
+                :socket-timeout 5000
+                :query-params {:location  (str lat "," lng)
+                               :timestamp (quot (System/currentTimeMillis) 1000)
+                               :key       @maps-api-key}})
+              :body
+              io/input-stream
+              io/reader
+              json/parse-stream)]
+      (if (= "OK" status)
+        {:id timeZoneId :utc_offset rawOffset}
+        (println "Time zone lookup failed:" status errorMessage)))
+    (catch Exception e
+      (println "Time zone lookup failed:" (.getName (class e))))))
+
 (defn get-image
   [params]
   (client/get

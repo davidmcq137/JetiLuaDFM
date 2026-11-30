@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1123a"
+appInfo.version = "10.0.1130a"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -1503,6 +1503,84 @@ local function triRot(ao)
    pylon[3] = {x=tri[3].dx + tri.center.x + variables.triOffsetX,
 	       y=tri[3].dy + tri.center.y + variables.triOffsetY,aimoff=(ao or 0)}      
 
+end
+
+-- TX clock check, once per start, after the GPS finds a known field. A wrong
+-- TX date or time gives the TX's log files names the pilot won't expect.
+-- Field.timezone.utc_offset (s, standard time) is put in Fields.jsn by the
+-- website; GPS time is taken as UTC. No DST rules here: the TX always follows
+-- the EU dates, so standard time and one hour ahead of it are both accepted
+local clock = {tries = 36, limit = 30} -- limit in minutes
+
+function clock.start()
+   if clock.offset or type(Field) ~= "table" then return end
+   local tz = Field.timezone
+   -- absent in older downloads; null if the website couldn't look it up
+   if type(tz) ~= "table" or type(tz.utc_offset) ~= "number" then return end
+   clock.offset = tz.utc_offset // 60 -- minutes
+   -- wait, so the box doesn't cover the one with the field's name
+   clock.next = system.getTimeCounter() + 3000
+end
+
+-- days from 2000-01-01. Day differences and minutes, not seconds since 2000:
+-- those don't fit a float32
+function clock.days(y, m, d)
+   if y < 100 then y = y + 2000 end
+   if m <= 2 then y = y - 1; m = m + 12 end
+   return 365 * y + y // 4 - y // 100 + y // 400 + (153 * (m - 3) + 2) // 5 + d - 730426
+end
+
+-- the GPS sensor's time and date values: nil if it has none or they are not
+-- valid yet (the MGPS sends year 2080 or 2000, or month 0, before a fix)
+function clock.read()
+   local id = telem.Latitude.SeId
+   if not clock.time or not clock.date then
+      for _, s in ipairs(system.getSensors()) do
+	 if s.id == id and s.type == 5 and s.param ~= 0 then
+	    if s.decimals == 0 then clock.time = s.param else clock.date = s.param end
+	 end
+      end
+      if not clock.time or not clock.date then return end
+   end
+   local t = system.getSensorByID(id, clock.time)
+   local d = system.getSensorByID(id, clock.date)
+   if not (t and t.valid and t.valHour and t.valMin) then return end
+   if not (d and d.valid and d.valYear and d.valMonth and d.valDay) then return end
+   local y = d.valYear % 100
+   if y < 26 or y >= 80 or d.valMonth < 1 or d.valMonth > 12 or
+      d.valDay < 1 or d.valDay > 31 or t.valHour > 23 or t.valMin > 59
+   then
+      return
+   end
+   -- near midnight UTC the date can still be the old day's: try again
+   local m = t.valHour * 60 + t.valMin
+   if m < 1 or m >= 1439 then return end
+   return t, d
+end
+
+function clock.check()
+   if not clock.next or system.getTimeCounter() - clock.next < 0 then return end
+   local t, d = clock.read()
+   if not t then
+      clock.tries = clock.tries - 1
+      clock.next = clock.tries > 0 and system.getTimeCounter() + 5000 or nil
+      return
+   end
+   clock.next = nil -- done
+   local tx = system.getDateTime()
+   local days = clock.days(tx.year, tx.mon, tx.day) -
+      clock.days(d.valYear, d.valMonth, d.valDay)
+   -- TX clock minus the field's standard time, in minutes
+   local diff = days * 1440 + (tx.hour * 60 + tx.min) -
+      (t.valHour * 60 + t.valMin + clock.offset)
+   if diff < -clock.limit or diff > 60 + clock.limit then
+      print(string.format("DFM-Maps: check TX clock: TX %04d-%02d-%02d %02d:%02d, " ..
+			     "GPS 20%02d-%02d-%02d %02d:%02d UTC, field UTC%+.2f h",
+			  tx.year, tx.mon, tx.day, tx.hour, tx.min,
+			  d.valYear % 100, d.valMonth, d.valDay, t.valHour, t.valMin,
+			  clock.offset / 60))
+      appMsg("check TX date/time", 5)
+   end
 end
 
 local function initField(fn)
@@ -5100,6 +5178,9 @@ local function loop()
       prof.mark("loop before field")
       initField()
       prof.mark("first field image")
+      clock.start()
+   elseif clock.next then
+      clock.check()
    end
 
    

@@ -149,6 +149,13 @@ for t in "nofly-test maps-bds458 emu-ds24ii-606" "maps-smoke maps-tri,maps-bds45
    fi
 done
 
+# DFM-Maps' TX clock check (GPS time + the field's UTC offset)
+if "$LUA" $T/maps-clock.lua > $TMP/maps-clock 2>&1; then
+   ok "DFM-Maps clock check: $(tail -1 $TMP/maps-clock)"
+else
+   bad "DFM-Maps clock check"; grep '^FAIL\|^maps-clock\|error' $TMP/maps-clock
+fi
+
 # DFM-HUD against TestMitter's fake Engo glasses (TestMX/devices/engo.lua):
 # config upload, select, battery polls and gauge frames. HUD opens ttyUSB0
 # in the emulator and COM1 on a TX; its form stays closed (no gauges are

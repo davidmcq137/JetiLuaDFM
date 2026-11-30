@@ -881,7 +881,12 @@
                  :elevation [:elevaterloy
                              (:zone/center-lat (first cbs))
                              (:zone/center-lng (first cbs))]
-                   
+
+                 ;; the server replaces this with the field's time zone
+                 :timezone [:timezonerloy
+                            (:zone/center-lat (first cbs))
+                            (:zone/center-lng (first cbs))]
+
                  :images
                  (for [{:zone/keys [center-lat heading center-lng] :as c} cbs]
                    (let [i (:clipbox/preview-zoom c)]

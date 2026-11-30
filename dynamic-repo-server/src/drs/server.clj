@@ -138,6 +138,8 @@
        (case (first e)
          "elevaterloy" (let [[_ lat lng] e]
                          (gmaps/get-elevation lat lng))
+         "timezonerloy" (let [[_ lat lng] e]
+                          (gmaps/get-timezone lat lng))
          e)))
    jd))
 
