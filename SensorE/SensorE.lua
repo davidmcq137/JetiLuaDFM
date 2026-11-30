@@ -23,6 +23,11 @@
    will have their system telemetry routines redirected to the
    emulator.
 
+   The config is loaded, and the simulation started, by the first
+   system.getSensors() call. Later calls only return the list, as on a TX,
+   unless the folder or the files have changed. To start the simulation
+   again, restart SensorE.
+
    System routines replaced are:
 
       system.getSensors() 
@@ -31,6 +36,13 @@
       system.playFile()
       system.playNumber() 
       system.vibration()
+      system.getDateTime()
+      system.getTime()
+
+   The emulator's own getDateTime() always gives 2012-03-01 12:22 and its
+   clock can't be set, so SensorE supplies the TX time (see "Clock" below;
+   by default the PC's). Time and date sensors (type 5) get UTC, as from
+   a real GPS.
 
    The capability to use lua code in the virtual sensors is inspired
    by Jeti's V-sensor.lua app
@@ -297,6 +309,116 @@ local function propCtlO(t, min, max)
    end
 end
 
+--------------------------------------------------------------------------------
+-- Clock. The GPS time (type 5 sensors) is UTC; the TX time (getDateTime,
+-- getTime) is UTC + time zone + a deliberate error. "clock" in the first
+-- entry of sensorEmulator.jsn (all optional):
+--   "utc": "2026-12-31 23:50:00"  UTC when the config is read, then it runs on
+--                                 (default: the PC's clock)
+--   "txZone": -5                  hours from UTC (default: the PC's zone)
+--   "txError": -35                minutes the TX is wrong (default 0)
+--   "tx": "2000-01-01 00:05:00"   the TX time outright, then it runs on;
+--                                 txZone and txError are then not used
+-- It runs in real time, whatever t does (SI, pause, setTime).
+-- All in integer seconds since 2000: they don't fit a float32
+--------------------------------------------------------------------------------
+
+local clk = {EPOCH = 946684800}    -- 2000-01-01 in os.time() seconds
+
+-- days from 2000-01-01, and back
+function clk.days(y, m, d)
+   if m <= 2 then y = y - 1; m = m + 12 end
+   return 365 * y + y // 4 - y // 100 + y // 400 + (153 * (m - 3) + 2) // 5 + d - 730426
+end
+
+function clk.date(n)
+   n = n + 730425
+   local era = n // 146097
+   local doe = n - era * 146097
+   local yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+   local doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+   local mp = (5 * doy + 2) // 153
+   local m = mp < 10 and mp + 3 or mp - 9
+   local y = yoe + era * 400
+   return m <= 2 and y + 1 or y, m, doy - (153 * mp + 2) // 5 + 1
+end
+
+function clk.secs(y, mo, d, h, mi, s)
+   return clk.days(y, mo, d) * 86400 + h * 3600 + mi * 60 + s
+end
+
+-- "2026-12-31 23:50:00" (seconds optional) to seconds since 2000
+function clk.parse(str)
+   local y, mo, d, h, mi, s =
+      str:match("^(%d%d%d%d)-(%d%d?)-(%d%d?)[ T](%d%d?):(%d%d):?(%d*)$")
+   if not y then return nil end
+   y, mo, d, h, mi = tonumber(y), tonumber(mo), tonumber(d), tonumber(h), tonumber(mi)
+   s = tonumber(s) or 0
+   -- int32 seconds and os.date both run out in 2038
+   if y < 2000 or y > 2037 or mo < 1 or mo > 12 or d < 1 or h > 23 or mi > 59 or s > 59 then
+      return nil
+   end
+   local dd = clk.days(y, mo, d)
+   local y2, mo2, d2 = clk.date(dd)
+   if y2 ~= y or mo2 ~= mo or d2 ~= d then return nil end   -- no such day
+   return dd * 86400 + h * 3600 + mi * 60 + s
+end
+
+-- read the config's "clock"; a fixed time carries on over a reload of the
+-- config if it hasn't changed
+function clk.config(c)
+   if type(c) ~= "table" then c = {} end
+   for _, k in ipairs({"utc", "tx"}) do
+      local str = type(c[k]) == "string" and c[k] or nil
+      if str ~= clk[k .. "Str"] then
+	 clk[k .. "Str"] = str
+	 clk[k .. "0"] = str and clk.parse(str)
+	 clk[k .. "Tick"] = system.getTimeCounter()
+	 if str and not clk[k .. "0"] then
+	    print("SensorE: bad clock " .. k .. " \"" .. str ..
+		  "\" (use \"YYYY-MM-DD hh:mm:ss\", 2000-2037) - not used")
+	 end
+      end
+   end
+   clk.zone = type(c.txZone) == "number" and math.floor(c.txZone * 3600 + 0.5) or nil
+   clk.err = type(c.txError) == "number" and math.floor(c.txError * 60 + 0.5) or 0
+end
+
+-- a fixed time plus the time since it was set
+local function clkRun(k)
+   return clk[k .. "0"] + (system.getTimeCounter() - clk[k .. "Tick"]) // 1000
+end
+
+-- UTC, in seconds since 2000
+function clk.utc()
+   if clk.utc0 then return clkRun("utc") end
+   if clk.emu then return os.time() - clk.EPOCH end
+   -- TestMitter: its own clock is the TX's
+   return system.getTime() - (clk.zone or 0)
+end
+
+-- the TX's time, in seconds since 2000, and its dst flag
+function clk.tx()
+   if clk.tx0 then return clkRun("tx"), false end
+   local u = clk.utc()
+   if clk.zone then return u + clk.zone + (clk.err or 0), false end
+   local l = os.date("*t", u + clk.EPOCH)   -- the PC's zone, with its DST
+   return clk.secs(l.year, l.month, l.day, l.hour, l.min, l.sec) + (clk.err or 0),
+      l.isdst or false
+end
+
+function clk.getTime()
+   return (clk.tx())
+end
+
+function clk.getDateTime()
+   local s, dst = clk.tx()
+   local y, m, d = clk.date(s // 86400)
+   local r = s % 86400
+   return {year = y, mon = m, day = d, hour = r // 3600, min = r // 60 % 60,
+	   sec = r % 60, dst = dst}
+end
+
 local function fieldIdxChanged(value)
    fieldIdx = value
    if GPSparms and geo then
@@ -318,13 +440,7 @@ end
 
 --[[
 
-add'l functions to consider
-
-not implemented: valSec, valMin, valHour
-not implemented: valYear, valMonth, valDay
-
-date/time would be easy .. derive from system clock
-details on bit packing for date and time are in sensorLogEm.lua
+date and time values (type 5) come from the clock above
 
 --]]
 
@@ -444,6 +560,12 @@ function emulator_init()
       system.vibration = emulator_vibration
       gps.getPosition = emulator_getPosition
       system.playBeep = emulator_playBeep
+      -- TestMitter's clock is right already, and its tests set it
+      if not system.TestMX and os and os.time and os.date then
+	 clk.emu = true
+	 system.getTime = clk.getTime
+	 system.getDateTime = clk.getDateTime
+      end
 
       --print("Emulator_init: emulator_getSensorByID", emulator_getSensorByID)
       --print("Emulator_init: system.getSensorByID", system.getSensorByID)      
@@ -553,14 +675,36 @@ local function readConfig(dir, name)
    return nil, path
 end
 
+-- when each sensor was last read (its dt)
+local lastT = {}
+local deltaT = {}
+
+-- what the loaded config came from: its folder and the text of its files
+local loaded
+
+-- as on a TX, reading the sensor list changes nothing, and each call returns
+-- new tables
+local function sensorList()
+   local list = {}
+   for i, v in ipairs(sensorTbl) do
+      local e = v
+      if type(v) == "table" then
+	 e = {}
+	 for k, val in pairs(v) do e[k] = val end
+      end
+      list[i] = e
+   end
+   return list
+end
+
+-- the sensor list. The first call loads the config and starts the simulation;
+-- later ones reload it only if the folder or a file in it has changed
 function emulator_getSensors()
 
    local fg, text
    local SEjsn={}
    local initStr
    local chunk, err, result, status
-
-   chunkCache = {}
 
    text = "Apps/SensorE.jsn"
    fg = io.readall(text)
@@ -584,7 +728,20 @@ function emulator_getSensors()
       SEjsn.configDir = drv.sensorConfig
    end
    SEjsn.configDir = configPath(SEjsn.configDir)
+
+   local now = {SEjsn.configDir, (readConfig(SEjsn.configDir, "sensorEmulator.jsn")) or "",
+		(readConfig(SEjsn.configDir, "sensorEmulatorGPS.jsn")) or ""}
+   if loaded and loaded[1] == now[1] and loaded[2] == now[2] and loaded[3] == now[3] then
+      return sensorList()
+   end
+   loaded = now
    configDirUsed = SEjsn.configDir
+
+   -- the simulation starts again: no history
+   chunkCache = {}
+   lastT, deltaT = {}, {}
+   gpsQueue = {}
+   pubCRS, persistCRS = nil, nil
 
    switchSeq = 1
    for c in string.gmatch("ABCDEFGHIJ",".") do
@@ -596,6 +753,7 @@ function emulator_getSensors()
       --print("JSON text[1-80]: ", string.sub(fg, 1, 80))
       sensorTbl=json.decode(fg) or {}
       quiet = type(sensorTbl[1]) == "table" and sensorTbl[1].quiet == true
+      clk.config(type(sensorTbl[1]) == "table" and sensorTbl[1].clock)
       for _, line in ipairs(initNotes) do info(line) end
       initNotes = {}
       info("SensorE: Sensor config: "..text)
@@ -675,7 +833,7 @@ function emulator_getSensors()
       time0 = time0 - GPSparms.startTime * 1000
    end
 
-   return sensorTbl
+   return sensorList()
 end
 
 
@@ -684,9 +842,6 @@ function emulator_getSensorValueByID(ID, Param)
    --return emulator_getSensorByID(ID, Param)
    return system.getSensorByID(ID, Param)
 end
-
-local lastT = {}
-local deltaT = {}
 
 local savePoint
 
@@ -990,7 +1145,28 @@ function emulator_getSensorByID(ID, Param)
 	 -- but warn user if they try to return values from both .. if they do that we take the
 	 -- luaFunc return value as the result
 
-	 if returnTbl.type ~= 9 then
+	 if returnTbl.type == 5 then
+	    -- UTC from the clock: decimals 0 is the time, else the date (the
+	    -- year is two digits, as in JETI's logs and SensorL). luaExp can
+	    -- give {h, m, s} or {year, month, day} instead, e.g. {80,1,6} as
+	    -- an MGPS sends before it has a fix
+	    local o = expResult or funcResult
+	    if type(o) ~= "table" then
+	       local s = clk.utc()
+	       if v.decimals == 0 then
+		  s = s % 86400
+		  o = {s // 3600, s // 60 % 60, s % 60}
+	       else
+		  o = {clk.date(s // 86400)}
+		  o[1] = o[1] % 100
+	       end
+	    end
+	    if v.decimals == 0 then
+	       returnTbl.valHour, returnTbl.valMin, returnTbl.valSec = o[1], o[2], o[3]
+	    else
+	       returnTbl.valYear, returnTbl.valMonth, returnTbl.valDay = o[1], o[2], o[3]
+	    end
+	 elseif returnTbl.type ~= 9 then
 	    if expResult then -- take luaExp result if exists
 	       returnTbl.value = expResult
 	    elseif funcResult then -- if not fall back on luaFunc result if it exists
@@ -1134,7 +1310,7 @@ local function telePrint()
 	 lcd.drawText(cs + 12 - ll/2 + cs*col,  0+ss*sec, text, font)
 	 lcd.drawText(cs + cs*col, ls+ss*sec, "("..(sensorCache[k].unit or "")..")", font)
 	 if sensorCache[k].type == 5 and not (sensorCache[k].valHour or sensorCache[k].valYear) then
-	    lcd.drawText(cs+cs*col, ls*2+ss*sec, "--", font) -- date/time fields not emulated
+	    lcd.drawText(cs+cs*col, ls*2+ss*sec, "--", font) -- no date/time
 	 elseif sensorCache[k].type == 9 and not sensorCache[k].valGPS then
 	    lcd.drawText(cs+cs*col, ls*2+ss*sec, "--", font) -- no GPS fix computed yet
 	 elseif sensorCache[k].type == 5 then -- time or date

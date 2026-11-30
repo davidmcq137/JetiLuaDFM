@@ -87,6 +87,21 @@
      "label":"Velocity",
      "unit":"m/s",
      "luaExp":"P8(0,100)"
+    },
+    {"id":3,
+     "param":1,
+     "decimals":0,
+     "type":5,
+     "sensorName":"MGPS",
+     "label":"TimeStamp",
+     "unit":""
+    },
+    {"id":3,
+     "param":14,
+     "decimals":1,
+     "type":5,
+     "sensorName":"MGPS",
+     "label":"Date",
+     "unit":""
     }
-    
 ]

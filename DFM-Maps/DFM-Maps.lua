@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1130a"
+appInfo.version = "10.0.1130b"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -991,6 +991,10 @@ local function destroy()
    --print("destroy done")
 end
 
+-- TX clock check (see clock.start). times: the GPS sensors' time and date
+-- params, by sensor id, from readSensors
+local clock = {tries = 36, limit = 30, times = {}} -- limit in minutes
+
 local function readSensors()
    
    local jt, paramGPS
@@ -1003,6 +1007,11 @@ local function readSensors()
    
    for _, sensor in ipairs(sensors) do
       --print("for loop:", i, sensor.sensorName, sensor.label, sensor.param, sensor.type)
+      if sensor.type == 5 and sensor.param ~= 0 then
+	 local ct = clock.times[sensor.id] or {}
+	 if sensor.decimals == 0 then ct.time = sensor.param else ct.date = sensor.param end
+	 clock.times[sensor.id] = ct
+      end
       if (sensor.label ~= "") then
 	 if sensor.param == 0 then -- it's a label
 	    sensName = sensor.label
@@ -1510,10 +1519,13 @@ end
 -- Field.timezone.utc_offset (s, standard time) is put in Fields.jsn by the
 -- website; GPS time is taken as UTC. No DST rules here: the TX always follows
 -- the EU dates, so standard time and one hour ahead of it are both accepted
-local clock = {tries = 36, limit = 30} -- limit in minutes
 
 function clock.start()
    if clock.offset or type(Field) ~= "table" then return end
+   -- the TX keeps its list of sensors, so a GPS with time and date values was
+   -- in it at the start even if it wasn't on yet
+   local ct = clock.times[telem.Latitude.SeId]
+   if not (ct and ct.time and ct.date) then return end
    local tz = Field.timezone
    -- absent in older downloads; null if the website couldn't look it up
    if type(tz) ~= "table" or type(tz.utc_offset) ~= "number" then return end
@@ -1534,16 +1546,10 @@ end
 -- valid yet (the MGPS sends year 2080 or 2000, or month 0, before a fix)
 function clock.read()
    local id = telem.Latitude.SeId
-   if not clock.time or not clock.date then
-      for _, s in ipairs(system.getSensors()) do
-	 if s.id == id and s.type == 5 and s.param ~= 0 then
-	    if s.decimals == 0 then clock.time = s.param else clock.date = s.param end
-	 end
-      end
-      if not clock.time or not clock.date then return end
-   end
-   local t = system.getSensorByID(id, clock.time)
-   local d = system.getSensorByID(id, clock.date)
+   local ct = clock.times[id]
+   if not (ct and ct.time and ct.date) then return end
+   local t = system.getSensorByID(id, ct.time)
+   local d = system.getSensorByID(id, ct.date)
    if not (t and t.valid and t.valHour and t.valMin) then return end
    if not (d and d.valid and d.valYear and d.valMonth and d.valDay) then return end
    local y = d.valYear % 100

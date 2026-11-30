@@ -363,7 +363,8 @@
      {"sensorVars": {"xp": 0, "yp": -100, "heading": 90}}  set the
                                   simulator's xp, yp, heading, zp, pitch
      {"sensorField": "DCRC Walt Good Field"}  GPS origin field (or index)
-   SensorE loads its config when the apps load (each getSensors call):
+   SensorE loads its config when the apps load (the first getSensors
+   call; later ones only if the folder or its files have changed):
    config.jsn's "sensorConfig", else the app's own Apps/<App>/SensorE,
    else SensorE's own Apps/SensorE/SensorE
    (see config.jsn under FILES). setTime and setField need it loaded.

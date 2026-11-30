@@ -81,8 +81,10 @@
 
    There is a one-time initialization lua string (initString, see
    example) that is put in the first block of the json file where the
-   first sensor name is defined. It will be run when the
-   system.getSensors () call is made. This string is not expected to
+   first sensor name is defined. It will be run when the first
+   system.getSensors () call is made, which loads the json files. Later
+   calls just return the list, as on a TX, unless the folder or a file
+   has changed; then everything is loaded and started again. This string is not expected to
    return any value, and is typically used for declaration of
    variables, functions and any "require" statements to bring in
    external content.
@@ -236,9 +238,37 @@
    (Older configs sent a fixed "180" here, so apps that draw the
    aircraft from the course pointed it the wrong way.)
 
-   At present, several less common table entries (see source code) are
-   not implemented e.g. date and time. Easy to add if desired, format
-   of date and time values can be observed in SensorL.lua.
+   Time and date sensors (type 5) give the GPS time, in UTC: decimals 0
+   is the time (valHour, valMin, valSec), any other value the date
+   (valYear in two digits, valMonth, valDay). For example, as an MGPS:
+
+    {"id":3, "param":1, "decimals":0, "type":5, "sensorName":"MGPS",
+     "label":"TimeStamp", "unit":""},
+    {"id":3, "param":14, "decimals":1, "type":5, "sensorName":"MGPS",
+     "label":"Date", "unit":""}
+
+   A luaExp can replace the value with {hour, minute, second} or {year,
+   month, day}, e.g. "luaExp":"{80,1,6}" for the date an MGPS sends
+   before it has a fix.
+
+   The emulator's own system.getDateTime() always gives 2012-03-01
+   12:22 and setting its clock has no effect, so SensorE also supplies
+   system.getDateTime() and system.getTime(), by default from the PC's
+   clock. (The time in the emulator's title bar is drawn by the emulator
+   and doesn't change.) "clock" in the first block of
+   sensorEmulator.jsn, next to "quiet", sets the times; every item is
+   optional:
+
+    {"id":3, "param":0, "sensorName":"MGPS", "label":"MGPS",
+     "clock":{"utc":"2026-12-31 23:50:00", "txZone":-5, "txError":-35}},
+
+   utc is the UTC time when the config is first read, and then runs on
+   (default: the PC's clock). txZone is the TX's hours from UTC (default:
+   the PC's zone, with its daylight saving). txError is how many minutes
+   the TX clock is wrong. Instead, "tx":"2000-01-01 00:05:00" sets the TX
+   time outright; txZone and txError are then not used. Dates can be 2000
+   to 2037. The clocks run in real time, not with t: SI, pause and
+   setTime don't affect them. TestMitter keeps its own TX clock.
    
    Future enhancements could be the addition of switches to emulate
    the behavior of table entry <sensor.valid>. Currently we always
