@@ -5,6 +5,7 @@
    [cljs.core.async :as async]
    [triangle.client.download :as dl]
    [triangle.client.landing :as landing]
+   [triangle.client.qr :as qr]
    [cljs.pprint :as pprint]
    [rum.core :as rum]
    [datascript.core :as d]
@@ -1687,6 +1688,8 @@
       [:div
        [:p "This is your temporary JETI repository.  It works for all transmitter screen sizes; use it soon since it won't live forever!"]
        [:code (aget r "repo_url")]
+       (when-let [repo-url (aget r "repo_url")]
+         (qr/repo-qr repo-url))
        [:p "Or download a zip archive for manual installation:"]
        [:ul
         (for [[i {:keys [label width height]}] (map-indexed vector screen-variants)]

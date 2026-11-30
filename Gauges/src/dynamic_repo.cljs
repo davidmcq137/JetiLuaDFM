@@ -1,5 +1,6 @@
 (ns dynamic-repo
-  (:require [rum.core :as rum])
+  (:require [rum.core :as rum]
+            [triangle.client.qr :as qr])
   (:import [goog.net XhrIo]
            [goog.net EventType]))
 
@@ -48,7 +49,9 @@
                          (cond
                            (nil? res) [:span "Waiting for server..."]
                            error [:p "Server error."]
-                           repo_url [:code [:pre repo_url]])])
+                           repo_url [:div
+                                     [:code [:pre repo_url]]
+                                     (qr/repo-qr repo_url)])])
         (str "Weird modal state:" (pr-str st) ))
       [:div [:button {:on-click #(reset! modal-state nil)} "Close"]]]]))
 

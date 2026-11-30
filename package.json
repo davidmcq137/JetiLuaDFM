@@ -4,12 +4,13 @@
     "private": true,
     "dependencies": {
         "create-react-class": "^15.6.3",
+        "qrcode-generator": "^1.4.4",
         "react": "16.9.0",
         "react-dom": "16.9.0",
         "terra-draw": "^1.31.1",
         "terra-draw-google-maps-adapter": "^1.6.0"
     },
-        "devDependencies": {
+    "devDependencies": {
         "shadow-cljs": "^2.12.2"
     }
 }
