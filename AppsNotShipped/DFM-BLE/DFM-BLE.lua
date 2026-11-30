@@ -989,6 +989,7 @@ local function init()
    system.registerForm(1, MENU_APPS, appName, initForm, keyForm, printForm,
 		       closeForm)
    system.registerTelemetry(1, appName, 0, printTele)
+   print(system.getDateTime().year)
 end
 
 local function destroy()
