@@ -11,6 +11,6 @@
         "terra-draw-google-maps-adapter": "^1.6.0"
     },
     "devDependencies": {
-        "shadow-cljs": "^2.12.2"
+        "shadow-cljs": "^3.5.14"
     }
 }
