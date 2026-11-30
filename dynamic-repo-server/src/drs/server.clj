@@ -226,33 +226,6 @@
         (filter key)
         (into {}))))
 
-(defn appslist
-  [req]
-  {:status  200
-   :headers {"Content-Type" "text/html"}
-   :body    (str "<!DOCTYPE html>\n"
-                 (rum/render-html
-                  [:html
-                   [:head
-                    [:title "Apps index"]
-                    [:meta {:charset "utf-8"}]
-                    [:link {:rel "stylesheet" :href "/maps/app.css"}]]
-                   [:body
-                    [:ul {}
-                     (for [[app info] @app-info-map]
-                       [:li {}
-                        [:div {}
-                         [:p (-> info :name :en)]
-                         (let [durl (-> info :description :en)
-                               [_ path]    (->> durl
-                                                (re-find (re-pattern (str app "/(.*)"))))]
-                           (when path
-                             [:iframe {:src         (str "/app-file/" app "/" path)
-                                       :width       "50%"
-                                       :height      "500px"
-                                       :frameborder 0}]))
-                         ]])]]]))})
-
 (defn process-file-spec
   [{:strs [url data data-base64 json-data zip-url prefix app] :as obj}]
   (or
@@ -539,9 +512,7 @@
         "create-maps"     #'maps-app
         "maps/"           (bring/resources {:prefix "maps/"})
         "staticmap"       #'get-static-map
-        "apps"            #'appslist
         "app/"            {[:appname] {true (bidi/tag #'do-app-file :app-file)}}
-        "app-file/"       (bring/files {:dir "."})
         "common/"         (bring/resources {:prefix "common/"})
         "staticrepo/"     {[:reponame "/Apps.json"]
                            {true (bidi/tag #'do-static-repo-apps-json :sr-apps-json)}}
