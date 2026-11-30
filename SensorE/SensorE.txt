@@ -238,7 +238,8 @@
    (Older configs sent a fixed "180" here, so apps that draw the
    aircraft from the course pointed it the wrong way.)
 
-   Time and date sensors (type 5) give the GPS time, in UTC: decimals 0
+   Time and date sensors (type 5) give the GPS time, in UTC (or the
+   zone of gpsZone, below): decimals 0
    is the time (valHour, valMin, valSec), any other value the date
    (valYear, e.g. 2026, valMonth, valDay). For example, as an MGPS:
 
@@ -263,7 +264,8 @@
      "clock":{"utc":"2026-12-31 23:50:00", "txZone":-5, "txError":-35}},
 
    utc is the UTC time when the config is first read, and then runs on
-   (default: the PC's clock). txZone is the TX's hours from UTC (default:
+   (default: the PC's clock). gpsZone is the GPS sensor's hours from UTC
+   (default 0; many real GPS sensors are set to another zone). txZone is the TX's hours from UTC (default:
    the PC's zone, with its daylight saving). txError is how many minutes
    the TX clock is wrong. Instead, "tx":"2000-01-01 00:05:00" sets the TX
    time outright; txZone and txError are then not used. Dates can be 2000

@@ -41,8 +41,8 @@
 
    The emulator's own getDateTime() always gives 2012-03-01 12:22 and its
    clock can't be set, so SensorE supplies the TX time (see "Clock" below;
-   by default the PC's). Time and date sensors (type 5) get UTC, as from
-   a real GPS.
+   by default the PC's). Time and date sensors (type 5) get UTC, or the
+   time of "gpsZone".
 
    The capability to use lua code in the virtual sensors is inspired
    by Jeti's V-sensor.lua app
@@ -310,11 +310,13 @@ local function propCtlO(t, min, max)
 end
 
 --------------------------------------------------------------------------------
--- Clock. The GPS time (type 5 sensors) is UTC; the TX time (getDateTime,
+-- Clock. The GPS time (type 5 sensors) is UTC + gpsZone; the TX time (getDateTime,
 -- getTime) is UTC + time zone + a deliberate error. "clock" in the first
 -- entry of sensorEmulator.jsn (all optional):
 --   "utc": "2026-12-31 23:50:00"  UTC when the config is read, then it runs on
 --                                 (default: the PC's clock)
+--   "gpsZone": 2                  hours from UTC the GPS is set to (default 0;
+--                                 many real ones are not on UTC)
 --   "txZone": -5                  hours from UTC (default: the PC's zone)
 --   "txError": -35                minutes the TX is wrong (default 0)
 --   "tx": "2000-01-01 00:05:00"   the TX time outright, then it runs on;
@@ -381,6 +383,7 @@ function clk.config(c)
       end
    end
    clk.zone = type(c.txZone) == "number" and math.floor(c.txZone * 3600 + 0.5) or nil
+   clk.gpsZone = type(c.gpsZone) == "number" and math.floor(c.gpsZone * 3600 + 0.5) or 0
    clk.err = type(c.txError) == "number" and math.floor(c.txError * 60 + 0.5) or 0
 end
 
@@ -1146,13 +1149,13 @@ function emulator_getSensorByID(ID, Param)
 	 -- luaFunc return value as the result
 
 	 if returnTbl.type == 5 then
-	    -- UTC from the clock: decimals 0 is the time, else the date (the
+	    -- UTC (+ gpsZone) from the clock: decimals 0 is the time, else the date (the
 	    -- year is 2000+, as on a TX: DateTest 2026-11-30 gave 2000-0-0 for
 	    -- a GPS that was off). luaExp can give {h, m, s} or {year, month,
 	    -- day} instead, e.g. {2080,1,6} as an MGPS sends before it has a fix
 	    local o = expResult or funcResult
 	    if type(o) ~= "table" then
-	       local s = clk.utc()
+	       local s = clk.utc() + (clk.gpsZone or 0)
 	       if v.decimals == 0 then
 		  s = s % 86400
 		  o = {s // 3600, s // 60 % 60, s % 60}

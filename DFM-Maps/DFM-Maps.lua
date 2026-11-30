@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1130b"
+appInfo.version = "10.0.1130c"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -993,7 +993,7 @@ end
 
 -- TX clock check (see clock.start). times: the GPS sensors' time and date
 -- params, by sensor id, from readSensors
-local clock = {tries = 36, limit = 30, times = {}} -- limit in minutes
+local clock = {tries = 36, limit = 15 * 60, times = {}} -- limit in minutes
 
 local function readSensors()
    
@@ -1514,22 +1514,19 @@ local function triRot(ao)
 
 end
 
--- TX clock check, once per start, after the GPS finds a known field. A wrong
--- TX date or time gives the TX's log files names the pilot won't expect.
--- Field.timezone.utc_offset (s, standard time) is put in Fields.jsn by the
--- website; GPS time is taken as UTC. No DST rules here: the TX always follows
--- the EU dates, so standard time and one hour ahead of it are both accepted
+-- TX clock check, once per start, after the first GPS position. A wrong TX
+-- date gives the TX's log files names the pilot won't expect. GPS sensors
+-- have their own time zone setting and many are not on UTC (logs: UTC, UTC+2,
+-- local), so only a difference no time zones explain counts: over 15 hours.
+-- That needs no time zone for the field and no DST rules
 
 function clock.start()
-   if clock.offset or type(Field) ~= "table" then return end
+   if clock.started then return end
+   clock.started = true
    -- the TX keeps its list of sensors, so a GPS with time and date values was
    -- in it at the start even if it wasn't on yet
    local ct = clock.times[telem.Latitude.SeId]
    if not (ct and ct.time and ct.date) then return end
-   local tz = Field.timezone
-   -- absent in older downloads; null if the website couldn't look it up
-   if type(tz) ~= "table" or type(tz.utc_offset) ~= "number" then return end
-   clock.offset = tz.utc_offset // 60 -- minutes
    -- wait, so the box doesn't cover the one with the field's name
    clock.next = system.getTimeCounter() + 3000
 end
@@ -1558,7 +1555,7 @@ function clock.read()
    then
       return
    end
-   -- near midnight UTC the date can still be the old day's: try again
+   -- near the GPS's midnight the date can still be the old day's: try again
    local m = t.valHour * 60 + t.valMin
    if m < 1 or m >= 1439 then return end
    return t, d
@@ -1576,15 +1573,14 @@ function clock.check()
    local tx = system.getDateTime()
    local days = clock.days(tx.year, tx.mon, tx.day) -
       clock.days(d.valYear, d.valMonth, d.valDay)
-   -- TX clock minus the field's standard time, in minutes
+   -- TX clock minus GPS time, in minutes
    local diff = days * 1440 + (tx.hour * 60 + tx.min) -
-      (t.valHour * 60 + t.valMin + clock.offset)
-   if diff < -clock.limit or diff > 60 + clock.limit then
+      (t.valHour * 60 + t.valMin)
+   if diff < -clock.limit or diff > clock.limit then
       print(string.format("DFM-Maps: check TX clock: TX %04d-%02d-%02d %02d:%02d, " ..
-			     "GPS 20%02d-%02d-%02d %02d:%02d UTC, field UTC%+.2f h",
+			     "GPS 20%02d-%02d-%02d %02d:%02d",
 			  tx.year, tx.mon, tx.day, tx.hour, tx.min,
-			  d.valYear % 100, d.valMonth, d.valDay, t.valHour, t.valMin,
-			  clock.offset / 60))
+			  d.valYear % 100, d.valMonth, d.valDay, t.valHour, t.valMin))
       appMsg("check TX date/time", 5)
    end
 end
