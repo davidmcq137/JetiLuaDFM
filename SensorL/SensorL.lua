@@ -887,7 +887,8 @@ function emulator_getSensorByID(ID, Param)
 	       returnTbl.valHour = (returnTbl.value & 0xFF0000) >> 16
 	       --print(string.format("%d:%02d:%02d", returnTbl.valHour, returnTbl.valMin, returnTbl.valSec))
 	    else
-	       returnTbl.valYear = returnTbl.value & 0xFF
+	       -- the log has two digits; a TX gives 2000+ (DateTest)
+	       returnTbl.valYear = 2000 + (returnTbl.value & 0xFF)
 	       returnTbl.valMonth = (returnTbl.value & 0xFF00) >> 8
 	       returnTbl.valDay = (returnTbl.value & 0xFF0000) >> 16
 	       --print(string.format("%d-%02d-%02d", returnTbl.valYear, returnTbl.valMonth, returnTbl.valDay))

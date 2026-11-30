@@ -240,7 +240,7 @@
 
    Time and date sensors (type 5) give the GPS time, in UTC: decimals 0
    is the time (valHour, valMin, valSec), any other value the date
-   (valYear in two digits, valMonth, valDay). For example, as an MGPS:
+   (valYear, e.g. 2026, valMonth, valDay). For example, as an MGPS:
 
     {"id":3, "param":1, "decimals":0, "type":5, "sensorName":"MGPS",
      "label":"TimeStamp", "unit":""},
@@ -248,7 +248,7 @@
      "label":"Date", "unit":""}
 
    A luaExp can replace the value with {hour, minute, second} or {year,
-   month, day}, e.g. "luaExp":"{80,1,6}" for the date an MGPS sends
+   month, day}, e.g. "luaExp":"{2080,1,6}" for the date an MGPS sends
    before it has a fix.
 
    The emulator's own system.getDateTime() always gives 2012-03-01

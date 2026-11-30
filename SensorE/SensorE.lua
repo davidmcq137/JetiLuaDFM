@@ -1147,9 +1147,9 @@ function emulator_getSensorByID(ID, Param)
 
 	 if returnTbl.type == 5 then
 	    -- UTC from the clock: decimals 0 is the time, else the date (the
-	    -- year is two digits, as in JETI's logs and SensorL). luaExp can
-	    -- give {h, m, s} or {year, month, day} instead, e.g. {80,1,6} as
-	    -- an MGPS sends before it has a fix
+	    -- year is 2000+, as on a TX: DateTest 2026-11-30 gave 2000-0-0 for
+	    -- a GPS that was off). luaExp can give {h, m, s} or {year, month,
+	    -- day} instead, e.g. {2080,1,6} as an MGPS sends before it has a fix
 	    local o = expResult or funcResult
 	    if type(o) ~= "table" then
 	       local s = clk.utc()
@@ -1158,7 +1158,6 @@ function emulator_getSensorByID(ID, Param)
 		  o = {s // 3600, s // 60 % 60, s % 60}
 	       else
 		  o = {clk.date(s // 86400)}
-		  o[1] = o[1] % 100
 	       end
 	    end
 	    if v.decimals == 0 then
