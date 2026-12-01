@@ -20,6 +20,13 @@ The user wants them for the panels built into both apps. In dfmBleApp,
 - Put them in `Docs/insp-svg-demos/` here. The Mac session compares each
   with its PNG and adds it to dfmBleApp.
 
+**Update, 2026-12-01:** only **ChartRecorderL and ConcentricL** are still
+wanted. Staging (after dev went to beta) makes TurbineL and GlassCockpitL
+with PNGs identical to the demos', so their SVGs are taken from there.
+Staging's 13 panels all have an SVG; JAFO reads every one, and each is within
+0.75 % of its PNG at 1x. JAFO for Android downloaded and drew them on the
+tablet (about 5 to 9 ms each).
+
 ## Done in JAFO
 
 - **Read:** a strict parser of your subset, shared by both apps. Anything
