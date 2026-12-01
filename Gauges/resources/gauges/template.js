@@ -594,6 +594,7 @@ function returnColorVals(spec, minI, maxI) {
 	normal = false
     }
     const step = Math.abs(max - min) / spec.length;
+    const low = Math.min(min, max);
     //console.log("step", step);
     let k
     for (var i = 0; i < spec.length; i++) {
@@ -603,9 +604,9 @@ function returnColorVals(spec, minI, maxI) {
 	    k = spec.length - i - 1
 	}
 	if (normal) {
-	    cval[i] = {color: spec[i], val: step * (i + 1) };
+	    cval[i] = {color: spec[i], val: low + step * (i + 1) };
 	} else {
-	    cval[i] = {color: spec[k], val: step * (i + 1) };
+	    cval[i] = {color: spec[k], val: low + step * (i + 1) };
 	}
 	//console.log(i, k, spec[i], step * (i+1), cval[i])
     }

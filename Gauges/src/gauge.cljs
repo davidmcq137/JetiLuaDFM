@@ -346,6 +346,37 @@
        :onChange (fn [^js ev]
                    (update-gauge* da assoc k (.-value (.-target ev))))}]]))
 
+;; A spectrum takes only what template.js's Rainbow knows: #rrggbb or a name
+(defn spectrum-color?
+  [color]
+  (try
+    (.setSpectrumByArray ^js (js/Rainbow.) #js [color color])
+    true
+    (catch :default _ false)))
+
+(defn css-color?
+  [color]
+  (js/CSS.supports "color" color))
+
+;; A color's text. The gauge gets it only when it's a color, so the gauge
+;; doesn't go blank while a name is typed; leaving the field with anything
+;; else puts the last color back
+(rum/defc color-text
+  [color valid? on-color]
+  (let [[draft set-draft!] (rum/use-state nil)]
+    [:input
+     {:type "text"
+      :class (when (and draft (not (valid? (string/trim draft))))
+               "invalid-color")
+      :value (or draft color)
+      :onChange (fn [^js ev]
+                  (let [text (.-value (.-target ev))
+                        c (string/trim text)]
+                    (set-draft! text)
+                    (when (valid? c)
+                      (on-color c))))
+      :onBlur #(set-draft! nil)}]))
+
 (rum/defc edit-spectrum
   < rum/reactive
   [da]
@@ -373,14 +404,10 @@
                      :align-self "center"
                      :width "4ex"
                      :background-color color}}])
-         :label [:input
-                 {:type "text"
-                  :key (str "c" i)
-                  :value color
-                  :onChange (fn [^js ev]
-                              (update-gauge* da assoc-in
-                                             ["spectrum" i]
-                                             (.-value (.-target ev))))}]
+         :label (rum/with-key
+                  (color-text color spectrum-color?
+                              #(update-gauge* da assoc-in ["spectrum" i] %))
+                  (str "c" i))
          :delete [:input.delete-button
                   {:type :button
                    :value "-"
@@ -441,14 +468,10 @@
                    :style {:height "2ex"
                            :width "4ex"
                            :background-color color}}]
-         :label [:input
-                 {:type "text"
-                  :key (str "c" i)
-                  :value color
-                  :onChange (fn [^js ev]
-                              (update-gauge* da assoc-in
-                                             ["colorvals" i "color"]
-                                             (.-value (.-target ev))))}]
+         :label (rum/with-key
+                  (color-text color css-color?
+                              #(update-gauge* da assoc-in ["colorvals" i "color"] %))
+                  (str "c" i))
          :slider (let [{:strs [max min majdivs subdivs]} params
                        step (/ (- max min)
                                (* majdivs subdivs))]

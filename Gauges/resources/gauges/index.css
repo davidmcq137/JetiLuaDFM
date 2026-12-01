@@ -232,3 +232,7 @@ input.delete-button[disabled] {
   text-decoration: none;
   cursor: pointer;
 }
+
+input.invalid-color {
+    outline: 2px solid #d9534f;
+}
