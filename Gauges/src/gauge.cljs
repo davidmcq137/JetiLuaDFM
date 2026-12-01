@@ -118,7 +118,7 @@
 
 (defn update-gauge*
   ([a f]
-   (swap! a (fn [av] (+modtime (merge (render-gauge* (f (:params av))))))))
+   (swap! a (fn [av] (+modtime (merge av (render-gauge* (f (:params av))))))))
   ([a f k v]
    (swap! a (fn [av] (+modtime (merge av (render-gauge* (f (:params av) k v)))))))
   ([a f k v & more]
@@ -491,8 +491,8 @@
                                                    (assoc "spectrum"
                                                           (cond-> (for [c colorvals]
                                                                     (get c "color"))
-                                                            true vec
-                                                            (< max min) reverse)))))}]]
+                                                            (< max min) reverse
+                                                            true vec)))))}]]
                  (edit-colorvals da))
       
       spectrum (rum/fragment
@@ -598,6 +598,7 @@
         y0  (get (:params d) "y0")
         val (get (:params d) "value")]
     [:div.onegauge {}
+     [:div.gauge-title (get (:params d) "type")]
      (when-let [bmap (:bitmap d)]
        (static-bitmap-canvas bmap))
      [:div.sliders

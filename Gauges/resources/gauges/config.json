@@ -124,7 +124,7 @@
             "x0": 160,
             "y0": 80,
             "width": 70,
-            "height": 200,
+            "height": 140,
             "min": 0,
             "max": 100,
 	    "tickFont":"Mini",

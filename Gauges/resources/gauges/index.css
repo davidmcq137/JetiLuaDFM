@@ -112,6 +112,13 @@ input[type="range"]:focus {
     z-index: 1000;
 }
 
+.gauge-title {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-bottom: 1ex;
+    font-weight: 600;
+}
+
 .onegauge > canvas {
     max-height: 12ex;
     max-width: 200px;
