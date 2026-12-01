@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1130d"
+appInfo.version = "10.0.1201a"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -1288,7 +1288,11 @@ local function readField(F, i, forBrowser)
       print(appInfo.Name .. ": Failed to load image", i, F.images[i].file)
    else
       if system.getProperty("NativeDraw") == 1 then
-	 if not F.renderer[i] and not forBrowser then F.renderer[i] = lcd.renderer(fieldPNG[i]) end
+	 -- only the long ribbon draws into the image; if it is turned on
+	 -- later, loop() makes the renderers of the images already read
+	 if F.renderer[i] == nil and not forBrowser and variables.histMax > const.xOver then
+	    F.renderer[i] = lcd.renderer(fieldPNG[i]) or false -- false: don't retry
+	 end
 	 if not forBrowser and variables.triEnabled and variables.triColorMode ~= "Image" then
 	    F.needBackground = F.needBackground or {}
 	    F.needBackground[i] = true
@@ -1316,7 +1320,11 @@ local function setField(sname, noImages)
    
    fieldPNG={}
    imagesDropped = true
+   -- a renderer may keep its image alive, so drop those of every field: the
+   -- one just left (e.g. for the map browser) would hold its images in memory
+   for _, f in pairs(Fields) do f.renderer = nil end
    Field.renderer = {}
+   Field.needBackground = nil -- the images it was for are gone
    Field.centerGPS = {}
    
    local maxPreload = noImages and 0 or 1
@@ -4515,9 +4523,10 @@ local function mapPrint(...) --wWid, wHgt)
 		     FR:addPoint(0,0); FR:addPoint(w,0); FR:addPoint(w,h); FR:addPoint(0,h)
 		     FR:renderPolygon()
 		     FR:reset()
+		     Field.needBackground[i] = nil -- keep those with no renderer yet
 		  end
 	       end
-	       Field.needBackground = nil
+	       if not next(Field.needBackground) then Field.needBackground = nil end
 	    end
 	    lcd.drawImage(0,0,fieldPNG[currentImage])
 	 end
@@ -5418,6 +5427,15 @@ local function loop()
 	    prof.mark("lazy image load")
 	    Field.imagesToRead = Field.imagesToRead - 1
 	    Field.imagesReadTime = now + const.imageWait * 1000
+	 end
+      elseif Field.renderer and Field.images then
+	 -- images read while the ribbon was off have no renderer yet: make
+	 -- one per cycle
+	 for i = 1, #Field.images do
+	    if fieldPNG[i] and Field.renderer[i] == nil then
+	       Field.renderer[i] = lcd.renderer(fieldPNG[i]) or false
+	       break
+	    end
 	 end
       end
       updateRibbon()

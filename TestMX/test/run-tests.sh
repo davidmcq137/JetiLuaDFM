@@ -156,6 +156,13 @@ else
    bad "DFM-Maps auto-zoom"; grep '^FAIL\|^maps-zoom\|error' $TMP/maps-zoom
 fi
 
+# DFM-Maps' off-screen contexts: only with the ribbon on, and not for the field left
+if "$LUA" $T/maps-contexts.lua > $TMP/maps-contexts 2>&1; then
+   ok "DFM-Maps contexts: $(tail -1 $TMP/maps-contexts)"
+else
+   bad "DFM-Maps contexts"; grep '^FAIL\|^maps-contexts\|error' $TMP/maps-contexts
+fi
+
 # DFM-Maps' TX clock check (GPS time + the field's UTC offset)
 if "$LUA" $T/maps-clock.lua > $TMP/maps-clock 2>&1; then
    ok "DFM-Maps clock check: $(tail -1 $TMP/maps-clock)"
