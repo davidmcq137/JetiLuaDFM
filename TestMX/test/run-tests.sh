@@ -149,6 +149,13 @@ for t in "nofly-test maps-bds458 emu-ds24ii-606" "maps-smoke maps-tri,maps-bds45
    fi
 done
 
+# DFM-Maps' auto-zoom (bottom edge rule, half levels skipped on 458 px maps)
+if "$LUA" $T/maps-zoom.lua > $TMP/maps-zoom 2>&1; then
+   ok "DFM-Maps auto-zoom: $(tail -1 $TMP/maps-zoom)"
+else
+   bad "DFM-Maps auto-zoom"; grep '^FAIL\|^maps-zoom\|error' $TMP/maps-zoom
+fi
+
 # DFM-Maps' TX clock check (GPS time + the field's UTC offset)
 if "$LUA" $T/maps-clock.lua > $TMP/maps-clock 2>&1; then
    ok "DFM-Maps clock check: $(tail -1 $TMP/maps-clock)"

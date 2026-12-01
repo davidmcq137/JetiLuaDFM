@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1130c"
+appInfo.version = "10.0.1130d"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -4160,19 +4160,34 @@ local function graphScale(xx, yy)
    end
    
    -- if we have an image then scale factor comes from the image
-   -- check each image scale .. maxs and mins are precomputed
-   -- starting from most zoomed in image (the first one), stop
-   -- when the path fits within the window or at max image size
+   -- starting from most zoomed in image (the first one), zoom out
+   -- only when the point is off this image and a wider one shows it
    
    local oldImage = currentImage
    
    if currentImage then
-      if path.xmin < xminImg(currentImage) or
-	 path.xmax > xmaxImg(currentImage) or
-	 path.ymin < yminImg(currentImage) or
-	 path.ymax > ymaxImg(currentImage)
+      if xx < xminImg(currentImage) or
+	 xx > xmaxImg(currentImage) or
+	 yy < yminImg(currentImage) or
+	 yy > ymaxImg(currentImage)
       then
-	 currentImage = math.min(currentImage+1, maxImage)
+	 -- The images usually share their bottom edge (the website's align
+	 -- bottoms button), so no image shows a point behind it: zooming out
+	 -- for one used to end at the last image and stay there. Go straight
+	 -- to the first wider image that shows the point; if none does, stay
+	 -- here. The point must be 2 px inside the wider image's bottom edge,
+	 -- since the shared edges only agree to within rounding
+	 for j = currentImage + 1, #Field.images do
+	    -- same shift of origin as pngLoad() does when the image changes
+	    local dx, dy = gps2xy(Field.centerGPS[currentImage], Field.centerGPS[j])
+	    local xj, yj = xx - dx, yy - dy
+	    if xj >= xminImg(j) and xj <= xmaxImg(j) and yj <= ymaxImg(j) and
+	       yj >= yminImg(j) + 2 * Field.images[j].meters_per_pixel
+	    then
+	       currentImage = j
+	       break
+	    end
+	 end
       end
       
       if not fieldPNG[currentImage] or currentImage ~= oldImage then
@@ -5698,6 +5713,19 @@ local function init()
       Screen.image_height_px = Screen.legacy_height_px
    end
    
+   -- DS-24 II maps: skip the half zoom levels (14.5.png, 15.5.png, 16.5.png).
+   -- Each level is a full screen image kept in memory, with its own ribbon
+   -- drawn into it. Old maps still have the files; they just aren't loaded
+   if Screen.image_width_px == Screen.dcds24_width_px then
+      for _, f in pairs(Fields) do
+	 local whole = {}
+	 for _, im in ipairs(f.images or {}) do
+	    if not string.find(im.file, "%.5%.png$") then whole[#whole+1] = im end
+	 end
+	 if #whole > 0 then f.images = whole end
+      end
+   end
+
    --print("Screen w,h:", Screen.image_width_px, Screen.image_height_px)
    -- for k,v in pairs(system.getTxTelemetry()) do
    --    print(k,v)
