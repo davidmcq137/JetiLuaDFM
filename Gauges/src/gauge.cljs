@@ -661,6 +661,28 @@
     (set! (.-download a) path)
     (.click a)))
 
+;; The panel's artwork as SVG too, for JAFO (the TX uses the PNG). Nil if
+;; svgrec.js is missing, or if the recorder can't make an SVG of the panel:
+;; the panel then has only its PNG
+(defn svg-recorder
+  [ctx w h]
+  (when (exists? js/createSvgRecorder)
+    (try
+      (js/createSvgRecorder ctx w h)
+      (catch :default ex
+        (js/console.error "No SVG recorder" ex)
+        nil))))
+
+(defn recorded-svg
+  [^js rec]
+  (when rec
+    (try
+      (or (.toSvg rec)
+          (js/console.warn "No SVG for this panel:" (.-unsupported rec)))
+      (catch :default ex
+        (js/console.error "No SVG for this panel:" ex)
+        nil))))
+
 (defn render-panel
   [pdb w h]
   (let [c (doto (js/document.createElement "canvas")
@@ -672,6 +694,9 @@
              (doto (js/document.createElement "img")
                (aset "src" background-image)))
         _ (when bg (.drawImage ctx bg 0 0 w h))
+        ;; A background image is a bitmap: such a panel has no SVG
+        ^js rec (when-not bg (svg-recorder ctx w h))
+        gauge-ctx (if rec (.-ctx rec) ctx)
         +calc (vec
                (for [[i {:keys [deleted]  :as d}] gauges
                      :when (not deleted)]
@@ -679,11 +704,12 @@
                   (:params d)
                   (->> (dissoc (:params d) "value" "label")
                        (clj->js)
-                       (js/renderGauge ctx)
-                       (js->clj)))))]
+                       (js/renderGauge gauge-ctx)
+                       (js->clj)))))
+        svg (recorded-svg rec)]
     (js/Promise.
      (fn [resolve reject]
-       (.toBlob c (fn [b] (resolve {:image b :data +calc}))
+       (.toBlob c (fn [b] (resolve {:image b :data +calc :svg svg}))
                 "png")))))
 
 (defn panel-json*
@@ -742,7 +768,7 @@
     (for [[panel-name panel] panels
           :let [[w h] (panel-size (panel-screen-variant panel))]]
       (.then (render-panel panel w h)
-             (fn [{:keys [image data]}]
+             (fn [{:keys [image data svg]}]
                (.then (blob->base64 image)
                       (fn [base]
 
@@ -750,6 +776,9 @@
                                :json-data (panel-json* panel data)}
                               {:destination (str "Apps/DFM-InsP/Panels/" panel-name ".png")
                                :data-base64 (subs base (count "data:image/png;base64,"))}
+                              (when svg
+                                {:destination (str "Apps/DFM-InsP/Panels/" panel-name ".svg")
+                                 :data svg})
                               (when-let [md (get panel :doc-md)]
                                 {:destination (str "Apps/DFM-InsP/Panels/"
                                                    (string/upper-case
