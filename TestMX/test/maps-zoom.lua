@@ -1,9 +1,9 @@
 --[[
    DFM-Maps' auto-zoom in the map view: an MGPS flown to points given in the
-   frame of the field's level 1 image (x right, y up, m from its centre).
+   frame of the first image in the field's file (17) (x right, y up, m from its centre).
    Maps should zoom out only when a wider image shows the point, go straight
    to that image, and stay put for a point behind the images' shared bottom
-   edge. On 458 px maps the half levels (14.5, 15.5, 16.5) are skipped.
+   edge. On 458 px maps 17 and the half levels are skipped (16/15/14).
 
    Run from the parent of Apps (the Emulator folder):
      ~/lua-5.3.1-Jeti-typefix/src/lua Apps/TestMX/test/maps-zoom.lua
@@ -13,19 +13,20 @@
 --]]
 
 -- name, fixture, profile, number of levels, then {x, y, expected image file}...
-local W, L = {"maps-bds458", "emu-ds24ii-606", 4}, {"maps-bds320", "ds24-508", 7}
+local W, L = {"maps-bds458", "emu-ds24ii-606", 3}, {"maps-bds320", "ds24-508", 7}
 local cases = {
-   {"458 at the centre", W, {0, 0, "17"}},
-   {"458 just behind the edge", W, {0, -165, "17"}},
-   {"458 far behind the edge", W, {0, -600, "17"}},
-   {"458 behind, then in front again", W, {0, -600, "17"}, {0, 0, "17"}},
-   {"458 one level out", W, {0, 300, "16"}},
-   {"458 skips a level", W, {600, 300, "15"}},
-   {"458 skips two levels", W, {0, 1500, "14"}},
-   {"458 out, then behind", W, {0, 300, "16"}, {0, -300, "16"}},
-   {"458 behind, then out", W, {0, -300, "17"}, {0, 300, "16"}, {0, 0, "16"}},
-   {"458 beyond every image", W, {0, 6000, "17"}},
-   {"458 to the side and behind", W, {300, -300, "17"}},
+   {"458 at the centre", W, {0, 0, "16"}},
+   {"458 in front", W, {0, 300, "16"}},
+   {"458 just behind the edge", W, {0, -165, "16"}},
+   {"458 far behind the edge", W, {0, -600, "16"}},
+   {"458 behind, then in front again", W, {0, -600, "16"}, {0, 0, "16"}},
+   {"458 one level out", W, {0, 600, "15"}},
+   {"458 one level out, to the side", W, {600, 300, "15"}},
+   {"458 skips a level", W, {0, 1500, "14"}},
+   {"458 out, then behind", W, {0, 600, "15"}, {0, -300, "15"}},
+   {"458 behind, then out", W, {0, -300, "16"}, {0, 600, "15"}, {0, 0, "15"}},
+   {"458 beyond every image", W, {0, 6000, "16"}},
+   {"458 to the side and behind", W, {300, -300, "16"}},
    {"320 at the centre", L, {0, 0, "17"}},
    {"320 just behind the edge", L, {0, -78, "17"}},
    {"320 far behind the edge", L, {0, -500, "17"}},

@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1201a"
+appInfo.version = "10.0.1201b"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -4907,12 +4907,14 @@ local function distHome()
    local xy0, xy1
    local lat00, lng00, coslatM
    local latM, lngM
-   -- compute x,y coords from the center of the most zoomed in image (Fields.images[1])
+   -- compute x,y coords from the center of the most zoomed in image in the field's
+   -- file (Field.home if that image was skipped, else Field.images[1])
    -- the compute distance from that point in the frame of the least zoomed in (largest) image
    
    if Field and Field.images and currentImage then
-      lat00 = Field.images[1].center.lat
-      lng00 = Field.images[1].center.lng
+      local home = Field.home or Field.images[1].center
+      lat00 = home.lat
+      lng00 = home.lng
       latM =  Field.images[#Field.images].center.lat
       lngM =  Field.images[#Field.images].center.lng
       coslatM = math.cos(math.rad(latM))
@@ -5731,16 +5733,23 @@ local function init()
       Screen.image_height_px = Screen.legacy_height_px
    end
    
-   -- DS-24 II maps: skip the half zoom levels (14.5.png, 15.5.png, 16.5.png).
-   -- Each level is a full screen image kept in memory, with its own ribbon
-   -- drawn into it. Old maps still have the files; they just aren't loaded
+   -- DS-24 II maps: skip the half zoom levels (14.5.png, 15.5.png, 16.5.png)
+   -- and 17.png, as nearly every flight goes beyond it: start at 16. Each
+   -- level is a full screen image kept in memory, with its own ribbon drawn
+   -- into it. Old maps still have the files; they just aren't loaded
    if Screen.image_width_px == Screen.dcds24_width_px then
       for _, f in pairs(Fields) do
 	 local whole = {}
 	 for _, im in ipairs(f.images or {}) do
-	    if not string.find(im.file, "%.5%.png$") then whole[#whole+1] = im end
+	    if not string.find(im.file, "%.5%.png$") and
+	       not string.find(im.file, "/17%.png$") then
+	       whole[#whole+1] = im
+	    end
 	 end
-	 if #whole > 0 then f.images = whole end
+	 if #whole > 0 then
+	    f.home = f.images[1].center -- see distHome()
+	    f.images = whole
+	 end
       end
    end
 

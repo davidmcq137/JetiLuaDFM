@@ -149,7 +149,7 @@ for t in "nofly-test maps-bds458 emu-ds24ii-606" "maps-smoke maps-tri,maps-bds45
    fi
 done
 
-# DFM-Maps' auto-zoom (bottom edge rule, half levels skipped on 458 px maps)
+# DFM-Maps' auto-zoom (bottom edge rule, 17 and half levels skipped on 458 px maps)
 if "$LUA" $T/maps-zoom.lua > $TMP/maps-zoom 2>&1; then
    ok "DFM-Maps auto-zoom: $(tail -1 $TMP/maps-zoom)"
 else

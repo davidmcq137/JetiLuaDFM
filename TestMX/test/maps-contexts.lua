@@ -126,16 +126,14 @@ FW.onFrame(function(now)
    if now - last >= 500 then last = now; w = 4 - w; put(w) end
 end)
 FW.run(20000)
-local function visit() -- zoom out to two more levels, so their images are read
-   for _, q in ipairs{{0, 300}, {600, 300}} do px, py = q[1], q[2]; FW.run(6000) end
-end
-visit()
+px, py = 0, 600 -- out to the second level, so its image is read
+FW.run(6000)
 local Field = get(ff, fi)
-check(Field and Field.images and #Field.images == 4, "no field with 4 images")
+check(Field and Field.images and #Field.images == 3, "no field with 3 images")
 if #errs == 0 then
    local imgs = count(get(pf, pi))
    if c[2] == 0 then
-      check(imgs == 3, "images read " .. imgs .. ", expected 3 (those visited)")
+      check(imgs == 2, "images read " .. imgs .. ", expected 2 (those visited)")
       check(count(Field.renderer) == 0, count(Field.renderer) .. " contexts with the ribbon off")
    end
    if c.turnOn then
@@ -144,8 +142,8 @@ if #errs == 0 then
    end
    if c[2] > 0 or c.turnOn then
       imgs = count(get(pf, pi))
-      check(imgs == 4, "images read " .. imgs .. ", expected 4")
-      check(count(Field.renderer) == 4, count(Field.renderer) .. " contexts, expected 4")
+      check(imgs == 3, "images read " .. imgs .. ", expected 3")
+      check(count(Field.renderer) == 3, count(Field.renderer) .. " contexts, expected 3")
       check(Field.renderer[1], "level 1 has no context")
       check(Field.needBackground == nil, "a plain background was never painted")
    end
