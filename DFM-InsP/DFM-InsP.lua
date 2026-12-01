@@ -67,7 +67,7 @@
 -- major.minor.MMDD plus a letter for each build that day, as DFM-Maps does.
 -- The TX's app list shows only the first 7 characters ("0.95.11"), so the
 -- Settings title shows all of it
-local InsPVersion = "0.95.1126a"
+local InsPVersion = "0.95.1201a"
 
 local LE
 
@@ -3691,7 +3691,9 @@ local function printForm(_,_,tWin) --ww0,hh0,tWin)
 	    valmin = string.format("%d", widget.min)	    
 	 end
 	 
-	 if widget.gaugeRadius > 30 then -- really ought to consolidate with >= 20 code below
+	 -- a virtualGauge from the panel creator has no gaugeRadius: needle only
+	 local gaugeRadius = widget.gaugeRadius or 0
+	 if gaugeRadius > 30 then -- really ought to consolidate with >= 20 code below
 
 	    if not widget.xL then
 	       widget.xL = widget.x0
@@ -3733,7 +3735,7 @@ local function printForm(_,_,tWin) --ww0,hh0,tWin)
 	       drawTextCenter(widget.xLV, widget.yRV, string.format("%s", valmin), edit.fcode[widget.fLRV])
 	       drawTextCenter(widget.xRV, widget.yRV, string.format("%s", valmax), edit.fcode[widget.fLRV])
 	    end
-	 elseif widget.gaugeRadius >= 15 then
+	 elseif gaugeRadius >= 15 then
 
 	    if not widget.xV then
 	       widget.xV = widget.x0

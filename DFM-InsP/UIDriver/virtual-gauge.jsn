@@ -1,0 +1,15 @@
+{"config": {"stepGap": 200},
+ "steps": [
+  {"log": "A virtualGauge from the panel creator has no gaugeRadius: it draws its needle only, and the gauges after it are drawn (0.95.1201a; before, an error in the first frame stopped the app). Fixture insp-vgauge over insp-aaa: panel 1 = virtualGauge with a sensor, rawText, virtualGauge with max 4.5, virtualGauge without a sensor, rawText. Run with --no-form: the telemetry windows draw only while the form is closed"},
+  {"setInput": "P1", "value": 0.44},
+  {"wait": 3000},
+  {"waitText": "After sensor", "win": 1},
+  {"expectText": "After all", "win": 1},
+  {"expectNoText": "VGsensor", "win": 1},
+  {"expectNoText": "VGhalf", "win": 1},
+  {"expectNoText": "VGbare", "win": 1},
+  {"setInput": "P1", "value": 0.8},
+  {"wait": 2000},
+  {"expectText": "After all", "win": 1},
+  {"clearInput": true}
+ ]}

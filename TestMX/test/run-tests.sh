@@ -244,7 +244,7 @@ for t in many-flights two-models reselect clear-all clear-groups; do rb $t "--fi
 # with 2 panels and 2 old sequencer entries naming panels that are gone)
 ip() {
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-InsP --script $1.jsn \
-	--fixture ${2:-insp-aaa} --model TestMX > $TMP/$1 2>&1; then
+	--fixture ${2:-insp-aaa} --model TestMX $3 > $TMP/$1 2>&1; then
       ok "DFM-InsP $1: $(grep '^==== DONE' $TMP/$1)"
    else
       bad "DFM-InsP $1"; grep -v '^\[UID\]' $TMP/$1 | tail -30
@@ -257,6 +257,8 @@ ip panel-list
 ip bad-settings insp-bad,insp-aaa
 # Lua variables from sensors in the default units (km/h airspeed, m/s vario)
 ip var-units insp-units,insp-aaa
+# virtualGauges without a gaugeRadius, and the gauges after them
+ip virtual-gauge insp-vgauge,insp-aaa --no-form
 
 # warnings that don't fail a test: message boxes too long for a DS-24
 grep -h '^\[FW\] warning:' $TMP/* 2>/dev/null | sort -u | sed 's/^\[FW\] warning: /WARN: /'
