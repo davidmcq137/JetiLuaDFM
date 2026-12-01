@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="318" height="159" viewBox="0 0 318 159"><rect x="0" y="0" width="316" height="158" fill="#000000"/>
+<rect x="12" y="18" width="249" height="122" fill="#808080"/>
+<path d="M12 18L261 18L261 140L12 140Z" fill="none" stroke="#ffffff" stroke-width="1" stroke-miterlimit="10"/>
+<path d="M295 140L295 18" fill="none" stroke="#ffffff" stroke-width="1" stroke-miterlimit="10"/>
+<path d="M295 140L289 140M295 127.8L292 127.8M295 115.6L292 115.6M295 103.4L292 103.4M295 91.2L292 91.2M295 79L289 79M295 66.8L292 66.8M295 54.6L292 54.6M295 42.4L292 42.4M295 30.2L292 30.2M295 18L289 18" fill="none" stroke="#ffffff" stroke-width="1" stroke-miterlimit="10"/>
+<text x="282" y="147" fill="#ffffff" font-family="sans-serif" font-size="10" text-anchor="middle" dominant-baseline="central">0</text>
+<text x="282" y="11" fill="#ffffff" font-family="sans-serif" font-size="10" text-anchor="middle" dominant-baseline="central">100</text>
+<path d="M316 140L316 18" fill="none" stroke="#ffffff" stroke-width="1" stroke-miterlimit="10"/>
+<path d="M316 140L310 140M316 127.8L313 127.8M316 115.6L313 115.6M316 103.4L313 103.4M316 91.2L313 91.2M316 79L310 79M316 66.8L313 66.8M316 54.6L313 54.6M316 42.4L313 42.4M316 30.2L313 30.2M316 18L310 18" fill="none" stroke="#ffffff" stroke-width="1" stroke-miterlimit="10"/>
+<text x="303" y="147" fill="#ffffff" font-family="sans-serif" font-size="10" text-anchor="middle" dominant-baseline="central">0</text>
+<text x="303" y="11" fill="#ffffff" font-family="sans-serif" font-size="10" text-anchor="middle" dominant-baseline="central">100</text></svg>
