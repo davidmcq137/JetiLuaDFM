@@ -15,13 +15,16 @@ Coded by Claude Code with guidance from D. McQueeney
 
 ## What is in it
 
-- Standard JETI text log: header lines describe each sensor parameter
-  (id, param, label, unit), then data lines with a timestamp in ms.
+- Standard JETI text log, `;`-separated. First line `# Tomahawk VJ`.
+  Header lines have time 000000000: `time;deviceId;param;label;unit`
+  (param 0 is the device name). Data lines: `time(ms);deviceId;` then
+  groups of `param;type;decimals;value`.
 - Flight data from about 120 s to 1089 s.
 - Field near 33.137 N, 84.611 W (west-central Georgia, US).
 - MGPS GPS. MGPS dates are 2-digit years in the raw log (day bits 16-20,
   month bits 8-15, year bits 0-7).
-- 41 message lines (TX alarms/voice messages).
+- 41 message lines with deviceId 0, e.g.
+  `000352459;0000000000;15;16;0;Signal Loss;0;0` (also "Switched to backup").
 - Bad GPS on purpose for tests: at about 509-510 s, 4 MGPS longitude
   values jump to about 148 E (the other side of the world). An app should
   reject or ignore these, not draw a line across the map.
