@@ -26,6 +26,15 @@
      "luaExp":"P5(0,200)"
     },
     {"id":3,
+     "param":9,
+     "decimals":0,
+     "type":1,
+     "sensorName":"MGPS",
+     "label":"AltRelat.",
+     "unit":"m",
+     "luaExp":"P5(0,200)"
+    },
+    {"id":3,
      "param":8,
      "decimals":0,
      "type":1,

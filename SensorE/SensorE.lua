@@ -580,11 +580,11 @@ function emulator_init()
 
 end
 -- "quiet": true on the first entry of sensorEmulator.jsn (where
--- initString goes) turns off SensorE's routine console lines: config file
--- names, SensorFields notes, and the playFile / playNumber / playBeep /
--- vibration log. Errors and warnings still print. Off by default.
+-- initString goes) turns off SensorE's per-call console lines: the
+-- playFile / playNumber / playBeep / vibration log. The start-up lines
+-- (which config dir and files it read, SensorFields notes), errors and
+-- warnings always print. Off by default.
 local quiet = false
-local initNotes = {} -- init's lines, held until the config says quiet or not
 
 local function info(...)
    if not quiet then print(...) end
@@ -727,7 +727,7 @@ function emulator_getSensors()
    local drv = system.UIDriver
    if type(drv) == "table" and type(drv.sensorConfig) == "string"
    and drv.sensorConfig ~= "" then
-      info("SensorE: configDir from UIDriver: " .. drv.sensorConfig)
+      print("SensorE: configDir from UIDriver: " .. drv.sensorConfig)
       SEjsn.configDir = drv.sensorConfig
    end
    SEjsn.configDir = configPath(SEjsn.configDir)
@@ -757,9 +757,7 @@ function emulator_getSensors()
       sensorTbl=json.decode(fg) or {}
       quiet = type(sensorTbl[1]) == "table" and sensorTbl[1].quiet == true
       clk.config(type(sensorTbl[1]) == "table" and sensorTbl[1].clock)
-      for _, line in ipairs(initNotes) do info(line) end
-      initNotes = {}
-      info("SensorE: Sensor config: "..text)
+      print("SensorE: Sensor config: "..text)
       initStr = sensorTbl[1] and sensorTbl[1].initString
       if initStr and initStr ~= "" then
 	 --print("initStr", initStr)
@@ -803,8 +801,8 @@ function emulator_getSensors()
 	 GPSparms = nil
       end
    end
-   if not GPSparms then info("Info: No GPS file " .. text) else
-      info("SensorE: GPS config: " .. text)
+   if not GPSparms then print("SensorE: Info - No GPS file " .. text) else
+      print("SensorE: GPS config: " .. text)
       coslat0 = math.cos(math.rad(GPSparms.lat0))
       --print("GPS Config: "..text)
       --print("xp, yp, heading", GPSparms.xp, GPSparms.yp, GPSparms.heading)
@@ -1389,17 +1387,17 @@ local function init()
 	 geo = {}
       end
    else
-      initNotes[#initNotes + 1] = "SensorE: Info - Cannot open Apps/SensorFields.jsn"
+      print("SensorE: Info - Cannot open Apps/SensorFields.jsn")
    end
 
    if not geo.fields then
-      initNotes[#initNotes + 1] = "SensorE: Info - SensorFields.jsn not decoded - creating default"
+      print("SensorE: Info - SensorFields.jsn not decoded - creating default")
       geo.fields={}
       geo.fields[1] =  {lat=39.147398, long=-77.337639,runway={}}
       geo.fields[1].runway.trueDir=347.5
       fieldnames[1] = "DCRC Walt Good Field"
    else
-      initNotes[#initNotes + 1] = "SensorE: SensorFields.jsn decoded"
+      print("SensorE: SensorFields.jsn decoded")
    end
 
    system.registerTelemetry(1, appName.." Sensors", 4, telePrint)

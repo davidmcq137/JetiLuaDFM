@@ -90,10 +90,11 @@
    external content.
 
    The same first block can carry "quiet": true to turn off SensorE's
-   routine console lines while you debug another app: the config file
-   names, the SensorFields notes, and the log of playFile, playNumber,
-   playBeep and vibration calls. Errors and warnings still print. It is
-   off by default. For example:
+   per-call console lines while you debug another app: the log of
+   playFile, playNumber, playBeep and vibration calls. The start-up
+   lines (which config folder and files SensorE read, the SensorFields
+   notes), errors and warnings always print. It is off by default. For
+   example:
 
     {"id":3, "param":0, "sensorName":"MGPS", "label":"MGPS", "quiet":true},
 
