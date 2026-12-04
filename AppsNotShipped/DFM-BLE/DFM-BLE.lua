@@ -6,8 +6,8 @@
    shows it as if it came from a DS-24 II.
 
    Every sensor value the TX knows about is sent, like a DS-24 II does.
-   The TX's own controls go out too, as two sensors of our own (see
-   "TX controls" below), because a DS-24 II's BLE sends only sensors.
+   The TX's own controls go out too, as sensors of our own (see "TX
+   controls" below), because a DS-24 II's BLE sends only sensors.
 
    Serial frames (see dfmBleESP lib/DfmLink/src/DfmLink.h):
      0xEE cmd fmt len payload [crc16] 0xBB
@@ -39,6 +39,9 @@
           release, gear up
      0.12 the panel switch is called the page switch, as in the iOS app (a
           panel there is an InsP panel); its saved key stays swPanel
+     0.13 8 numbered slots, each any control the pilot picks, replace P1-P8
+          and the brake and gear switches; the iOS app's glasses screens say
+          which slot they use
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -48,7 +51,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.12"
+local appVersion = "0.13"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -66,26 +69,25 @@ local ESP_TIMEOUT_MS = 12000 -- no heartbeat for this long: ESP32 not answering
 local MAX_VALUES = 32       -- per sensor, the size of the ESP32's table
 local MAX_LABEL, MAX_UNIT = 31, 7
 
--- TX controls: two sensors of our own. Sensor id = device << 16 |
+-- TX controls: sensors of our own. Sensor id = device << 16 |
 -- manufacturer; the ESP32 splits it that way. 0xA400-0xA41F is the EX
 -- spec's range for ALL third-party makers, so it isn't ours alone: we use
 -- its top, 0xA41F, with devices 0xDF.. ("DF" for DFM), which no one is
 -- likely to pick. If JETI assigns DFM a manufacturer id, only these
 -- constants change (and the iOS app's).
---   0xDF01 "TX controls": P1-P8 as params 1-8
---   0xDF02 "TX switches": the switches given a job in the menu (JOBS below),
---          param = job
+--   0xDF01 "TX controls": the slots, slot k = param k (INPUTS below)
+--   0xDF02 "TX switches": the page switch, param 1 (2-8 free)
 --   0xDF03 "TX timers": the TX's timers 1-10, param = timer number, in
 --          seconds with 1 decimal (int22, signed). Read only, with JETI's
 --          timer library (6.05 on, DC/DS-24 II only; absent elsewhere).
--- The params are fixed (P3 is always param 3, even when P2 is missing)
+-- The params are fixed (slot 3 is always param 3, even when slot 2 is empty)
 -- because the iOS app links its variables by sensor + param. EX value ids
 -- above 15 need an escape that is untested, so each sensor stays below 16.
 -- On the TX (32-bit integers) these are negative; they still pack to the
 -- right 4 bytes, 1F A4 01 DF and 1F A4 02 DF.
-local CTL_PROP_ID, CTL_SWITCH_ID = 0xDF01A41F, 0xDF02A41F
+local CTL_SLOT_ID, CTL_SWITCH_ID = 0xDF01A41F, 0xDF02A41F
 local CTL_TIMER_ID = 0xDF03A41F
-local CTL_PIDS = {[string.pack("<I4", CTL_PROP_ID)] = true,
+local CTL_PIDS = {[string.pack("<I4", CTL_SLOT_ID)] = true,
 		  [string.pack("<I4", CTL_SWITCH_ID)] = true,
 		  [string.pack("<I4", CTL_TIMER_ID)] = true}
 local N_TIMER = 10              -- native timers are ids 1-10 (11-20 are Lua's)
@@ -95,28 +97,35 @@ local TIMER_TYPE, TIMER_DEC = 4, 1 -- int22, tenths of a second
 -- can't tell the difference. Set OWN_TIMERS_TEST to use them on a 24 II.
 local N_OWN = 2
 local OWN_TIMERS_TEST = false
-local N_PROP = 8
+local N_SLOT = 8
 local CTL_TYPE, CTL_DEC = 1, 1 -- int14 with one decimal: -100.0 to 100.0 %
 
--- The switches' jobs: JOBS[i] is param i of "TX switches" (4-8 are free for
--- later). Any job can have any control: no switch is tied to one, and the
--- iOS app goes by the param. The EX label tells the rest, "<name> <kind>
--- (<control>)", where control is what the pilot picked; kind is "2-pos",
--- "3-pos" or "prop" (see setSwitch). Keep the label to 17 characters, all
--- that fits in one EX packet with the "%".
---   Page: changes the glasses page. Must be assigned as proportional, so a
---     3-position switch gives -100, 0 and 100 (a plain switch gives only -100
---     and 100). A plain assignment is refused, which keeps it free for the
---     idea below.
---   Brake, Gear: on/off, 100 at the position the pilot picked, else -100.
---     They mark the runway for the iOS app's ILS.
+-- The controls the pilot picks in the menu, each any control at all (a
+-- switch, stick, slider, logical switch...): nothing ties one to a switch,
+-- and the iOS app goes by sensor and param. The EX label tells the rest,
+-- "<name> <kind> (<control>)", such as "Slot 3 2-pos (S?)": control is what
+-- the pilot picked, and kind is "2-pos", "3-pos" or "prop" (see setSwitch).
+-- 17 characters fit in one EX packet with the "%".
+--   Page switch ("TX switches" param 1): changes the glasses page. Must be
+--     assigned as proportional, -100 to 100, so a 3-position switch gives
+--     -100, 0 and 100. Anything else is refused (see pageRefusal); refusing
+--     a plain assignment keeps it free for the idea below.
+--   Slots 1-8 ("TX controls" params 1-8): the iOS app's glasses screens
+--     each have a setting for the slot they use (the Maneuver screen's
+--     start switch, for one). Sent as the pilot assigned it: -100 to 100,
+--     or 0 to 100 for a proportional control assigned that way. The app
+--     takes above 50 as on, so a slot can be any kind of control. 8 fit
+--     well below the 16 params' limit.
 -- For later, not implemented here or in the iOS app: a "3-pos" page switch
 -- picks page 1, 2 or 3; a "2-pos" one (a plain assignment, of a momentary
 -- button or lever) could step to the next page at each flick, round robin,
 -- for any number of pages. That is what the kind in the label is for.
-local JOBS = {{name = "Page", text = "Page switch", key = "swPanel", prop = true},
-	      {name = "Brake", text = "Brake release", key = "swBrake"},
-	      {name = "Gear", text = "Gear up", key = "swGear"}}
+local INPUTS = {{name = "Page", text = "Page switch", key = "swPanel",
+		 sensor = "switch", param = 1, mustProp = true}}
+for k = 1, N_SLOT do
+   INPUTS[#INPUTS + 1] = {name = "Slot " .. k, text = "Slot " .. k, key = "slot" .. k,
+			  sensor = "slot", param = k}
+end
 
 local emulator = false
 local crcFn          -- function(data) -> CRC-16, or nil for no CRC; set in init
@@ -128,7 +137,7 @@ local sensorKey = ""  -- the sensor list as a string, to notice changes
 local nValues = 0
 local nReal = 0       -- real sensors (not TX controls), to rescan while none
 local ctlOn = true    -- send the TX controls
--- JOBS' switches: item (SwitchItem), control (its name on the TX) and kind
+-- INPUTS' controls: item (SwitchItem), control (its name on the TX) and kind
 -- ("3-pos"), all nil when unassigned
 local ctlSwitches = {}
 local timerEntry      -- the "TX timers" sensor, or nil if there are none
@@ -263,30 +272,25 @@ end
 --------------------------------------------------------------------------------
 -- sensors
 
--- JETI's dialog makes a switch assigned as proportional "PC": 0 to 100. This
--- gives the same control as "P": -100 to 100, inverted if it was. Returns the
--- item itself if that isn't needed, or if the TX can't make it (no
--- createSwitch before 5.01, or a control it doesn't know).
-local function twoWay(item, info)
-   local mode = info.mode or ""
-   if not (info.proportional and mode:find("C") and system.createSwitch) then
-      return item
-   end
-   local new = system.createSwitch(info.label:upper(), mode:find("I") and "PI" or "P")
-   local newInfo = new and system.getSwitchInfo(new)
-   if newInfo and newInfo.assigned then return new end
-   return item
+-- Why the page switch can't take this assignment, or nil if it can: it
+-- must give -100, 0 and 100, so proportional ("P"), and not 0 to 100 ("C").
+-- The TX doesn't say how many positions a switch has: a 2-position one
+-- assigned this way passes, and gives pages 1 and 3 only.
+local function pageRefusal(info)
+   if not info.proportional then return "Must be proportional" end
+   if (info.mode or ""):find("C") then return "Must be -100 to 100" end
 end
 
--- Takes the switch picked for job i (nil or unassigned for none). Returns it
--- as it will be read, or nil for none, and whether it was refused.
+-- Takes the control picked for INPUTS[i] (nil or unassigned for none).
+-- Returns it, or nil for none, and why it was refused (nil if it wasn't).
+-- Slots take any assignment, 0 to 100 included.
 local function setSwitch(i, item)
    local s = {}
    local info = item and system.getSwitchInfo(item)
    local assigned = info and info.assigned
-   local refused = assigned and JOBS[i].prop and not info.proportional
+   local refused = assigned and INPUTS[i].mustProp and pageRefusal(info)
    if assigned and not refused then
-      s.item = twoWay(item, info)
+      s.item = item
       s.control = info.label or "?"
       -- how the pilot assigned it, not how many positions it has
       if not info.proportional then s.kind = "2-pos"
@@ -300,28 +304,25 @@ end
 -- Adds the TX controls sensors to the list; returns how many values
 local function addControls(list, keys)
    if not ctlOn then return 0 end
-   local prop = {id = CTL_PROP_ID, pid = string.pack("<I4", CTL_PROP_ID),
-		 name = "TX controls", values = {}, ctl = "prop"}
-   for i = 1, N_PROP do
-      prop.values[i] = {param = i, label = "P" .. i, unit = "%", dec = CTL_DEC,
-			type = CTL_TYPE}
-   end
-   list[#list + 1] = prop
-   keys[#keys + 1] = "ctl"
+   local slot = {id = CTL_SLOT_ID, pid = string.pack("<I4", CTL_SLOT_ID),
+		 name = "TX controls", values = {}, ctl = "slot"}
    local sw = {id = CTL_SWITCH_ID, pid = string.pack("<I4", CTL_SWITCH_ID),
 	       name = "TX switches", values = {}, ctl = "switch"}
-   for i, job in ipairs(JOBS) do
+   for i, input in ipairs(INPUTS) do
       local s = ctlSwitches[i]
-      -- an unassigned switch is left out; the others keep their param
+      -- an unassigned one is left out; the others keep their param
       if s.item then
-	 local label = string.format("%s %s (%s)", job.name, s.kind, s.control)
-	 sw.values[#sw.values + 1] = {param = i, label = label, unit = "%",
-				      dec = CTL_DEC, type = CTL_TYPE}
-	 keys[#keys + 1] = "sw" .. i .. ":" .. label
+	 local label = string.format("%s %s (%s)", input.name, s.kind, s.control)
+	 if #label > 17 then label = label:gsub("^Slot ", "Slot") end -- "(L24)"
+	 local e = input.sensor == "slot" and slot or sw
+	 e.values[#e.values + 1] = {param = input.param, label = label, unit = "%",
+				    dec = CTL_DEC, type = CTL_TYPE, input = i}
+	 keys[#keys + 1] = input.key .. ":" .. label
       end
    end
+   if #slot.values > 0 then list[#list + 1] = slot end
    if #sw.values > 0 then list[#list + 1] = sw end
-   return N_PROP + #sw.values
+   return #slot.values + #sw.values
 end
 
 local function hasTimerLib()
@@ -476,18 +477,13 @@ local function ctlRaw(x)
 end
 
 local function sendValues(now)
-   local props -- P1-P8, read once per round
    for _, e in ipairs(sensors) do
       local parts, n = {}, 0
       for _, v in ipairs(e.values) do
 	 local raw, dec, typ
-	 if e.ctl == "prop" then
-	    props = props or {system.getInputs("P1", "P2", "P3", "P4",
-					       "P5", "P6", "P7", "P8")}
-	    raw, dec, typ = ctlRaw(props[v.param])
-	 elseif e.ctl == "switch" then
+	 if e.ctl == "slot" or e.ctl == "switch" then
 	    -- the item from the menu now, in case it changed since the scan
-	    local item = ctlSwitches[v.param].item
+	    local item = ctlSwitches[v.input].item
 	    raw, dec, typ = ctlRaw(item and system.getInputsVal(item))
 	 elseif e.ctl == "timer" and v.own then
 	    raw, dec, typ = round(ownTime(v.own, now) / 100), TIMER_DEC, TIMER_TYPE
@@ -772,21 +768,21 @@ local function initForm(sub)
 	    rescanWanted = true
       end)
       form.addRow(1)
-      form.addLabel({label = "Sends P1-P8, plus these switches:", font = FONT_MINI})
-      for i, job in ipairs(JOBS) do
+      for i, input in ipairs(INPUTS) do
+	 if input.param == 1 and input.sensor == "slot" then
+	    form.addRow(1)
+	    form.addLabel({label = "Slots, for the iOS app's glasses screens:",
+			   font = FONT_MINI})
+	 end
 	 form.addRow(2)
-	 form.addLabel({label = job.text})
-	 local swBox
-	 -- brake and gear are on/off, so no proportional for them
-	 swBox = form.addInputbox(ctlSwitches[i].item, job.prop == true, function(item)
+	 form.addLabel({label = input.text})
+	 form.addInputbox(ctlSwitches[i].item, true, function(item)
 	       local used, refused = setSwitch(i, item)
-	       system.pSave(job.key, used) -- nil (none, or refused) deletes it
+	       system.pSave(input.key, used) -- nil (none, or refused) deletes it
 	       rescanWanted = true
 	       if refused then
-		  system.messageBox("Must be proportional")
+		  system.messageBox(refused)
 		  form.reinit(3)
-	       elseif used and used ~= item then
-		  form.setValue(swBox, used)
 	       end
 	 end)
       end
@@ -962,7 +958,10 @@ local function init()
    emulator = emflag ~= 0
    crcFn, crcSource = chooseCrc()
    ctlOn = system.pLoad("ctlOn", 1) == 1
-   for i, job in ipairs(JOBS) do setSwitch(i, system.pLoad(job.key)) end
+   for i, input in ipairs(INPUTS) do setSwitch(i, system.pLoad(input.key)) end
+   -- 0.11-0.12's brake and gear switches are dropped (slots replace them)
+   system.pSave("swBrake", nil)
+   system.pSave("swGear", nil)
    for n = 1, N_OWN do
       local function load(key, default) return system.pLoad("tm" .. n .. key, default) end
       ownTimers[n] = {on = load("On", 0) == 1, start = load("Start", 0),
