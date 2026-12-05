@@ -204,6 +204,9 @@ rp DFM-Rscu rscu-wind-leg rscu-wind
 # into the wind with a modelled JETI Assist (Harry 2026-11-26): the bank-angle
 # steering law must hold course; Harry's old setup is logged (it weaves)
 rp DFM-Rscu rscu-assist-leg rscu-assist
+# into a light wind with the 2 s turn lag of Harry's 2026-12-05 logs: without
+# yaw damping it weaves (logged), with 1.0 (0.6.1205a default) it holds course
+rp DFM-Rscu rscu-yaw-leg rscu-yaw
 rp DFM-Path path-controls-test
 
 # DFM-Dial: min/max warnings across restarts ("restartApp"). Since 1.14 "no

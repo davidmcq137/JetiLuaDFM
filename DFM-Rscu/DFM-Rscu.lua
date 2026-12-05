@@ -22,7 +22,7 @@
 
 local appName = "DFM-Rscu"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-local appVersion = "0.6.1204b"
+local appVersion = "0.6.1205a"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -431,7 +431,7 @@ local function readSensors(tt)
    
    
    local sn = {lat = "Latitude", lng = "Longitude", hdg = "Heading", alt = "Altitude",
-	       roll = "Roll", pitch = "Pitch"}
+	       roll = "Roll", pitch = "Pitch", yaw = "Yaw"}
 
    local sensors = system.getSensors()
    for _, sensor in ipairs(sensors) do
@@ -522,15 +522,48 @@ local hdgCfg = {mode = 0, dist = 10, maxMs = 3000, vref = 0}
 -- (1/cos(bank) - 1) / (1/cos(maxBank) - 1), but that gives only about a
 -- quarter of the gain at half aileron, and Harry's 2026-12-04 flight lost
 -- most of its height on those partial-bank legs (58 m on one leg)
-local steerCfg = {law = 1, maxBank = 23}
+local steerCfg = {law = 1, maxBank = 23, yawDamp = 1.0}
 local STEERTAU = 4       -- s
 local STEERMINVG = 3     -- m/s, the groundspeed used when slower or unknown
 
+-- Yaw damping (0.6.1205a, menu "Yaw damping"). Harry's 2026-12-05 logs:
+-- into the wind his Cularis's nose (the Assist's Yaw) starts turning 2-2.5
+-- s after the bank, then keeps turning after the bank comes off, so the
+-- course weaved +-40-77 deg. The bank law alone can't see a turn that is
+-- already under way. So the bank is reduced by yawDamp degrees for each
+-- deg/s the nose is turning (from the Assist's Yaw telemetry, which every
+-- Assist receiver in 2D mode sends). In the SensorE model of his logs
+-- (DFM-Rscu/yaw) 1.0 holds course within 3 deg where 1204a weaved +-73,
+-- and stays good with turn lags of 0.6-2 s, 50% faster or slower turns and
+-- Yaw or GPS 1.5 s late. 0 = off, as 1204a. No Yaw sensor = no damping
+local yawRate              -- deg/s, nil when unknown
+local yawHist = {}         -- {t, v} samples of the Yaw sensor
+local YAWSAMPLEMS = 100
+local YAWRATEMS = 400      -- the rate is measured over at least this
+
+local function yawUpdate(v, now)
+   local h = yawHist
+   if not v then
+      yawHist = {}; yawRate = nil
+      return
+   end
+   if h[#h] and now - h[#h].t < YAWSAMPLEMS then return end
+   h[#h + 1] = {t = now, v = v}
+   while #h > 2 and now - h[2].t >= YAWRATEMS do table.remove(h, 1) end
+   local o = h[1]
+   if #h > 1 and now - o.t >= YAWRATEMS and now - o.t < 4 * YAWRATEMS then
+      yawRate = ((v - o.v + 180) % 360 - 180) * 1000 / (now - o.t)
+   else
+      yawRate = nil
+   end
+end
+
 -- the bank law (see steerCfg): aileron -1..1 for a course error of
--- steer degrees at groundspeed vg m/s
+-- steer degrees at groundspeed vg m/s, less the yaw damping
 local function bankAileron(steer, vg)
    vg = math.max(vg or 0, STEERMINVG)
    local bank = math.deg(math.atan(vg * math.rad(steer) / (STEERTAU * 9.81)))
+   if yawRate then bank = bank - steerCfg.yawDamp * yawRate end
    return math.max(-1, math.min(1, bank / steerCfg.maxBank))
 end
 
@@ -682,6 +715,9 @@ local function loopP()
    if sensor and sensor.valid then
      pitchVal = sensor.value
    end
+
+   sensor = system.getSensorByID(RTH.settings.yawId, RTH.settings.yawPa)
+   yawUpdate(sensor and sensor.valid and sensor.value or nil, now)
 
    local gs = RTH.settings
    local compHdg
@@ -1477,6 +1513,16 @@ local function initForm(subform)
 			   return end),
 		     {width=135, font=FONT_NORMAL, alignRight=false})
 
+      -- degrees of bank per deg/s of nose turn rate, in tenths (10 = 1.0)
+      form.addRow(2)
+      form.addLabel({label="Yaw damping", font=FONT_NORMAL, width=180})
+      form.addIntbox(math.floor(steerCfg.yawDamp * 10 + 0.5), 0, 30, 10, 1, 1,
+		     (function(x)
+			   steerCfg.yawDamp = x / 10
+			   system.pSave("yawDamp", x)
+			   return end),
+		     {width=135, font=FONT_NORMAL, alignRight=false})
+
       form.addRow(2)
       form.addLabel({label="Heading from GPS", font=FONT_NORMAL, width=155})
       form.addSelectbox({"Points 3 m", "Fit 6 m"}, hdgCfg.mode == 2 and 2 or 1, true,
@@ -1541,6 +1587,7 @@ local function initForm(subform)
       local hdgsel = 0
       local rollsel = 0
       local pitchsel = 0
+      local yawsel = 0
 
       local altsel = 0
       for k = 1, #RTH.sensorLalist do
@@ -1556,6 +1603,10 @@ local function initForm(subform)
 	 if (RTH.sensorIdlist[k] == RTH.settings.rollId) and
 	    (RTH.sensorPalist[k] == RTH.settings.rollPa) then
 	    rollsel = k
+	 end
+	 if (RTH.sensorIdlist[k] == RTH.settings.yawId) and
+	    (RTH.sensorPalist[k] == RTH.settings.yawPa) then
+	    yawsel = k
 	 end
 	 if (RTH.sensorIdlist[k] == RTH.settings.pitchId) and
 	    (RTH.sensorPalist[k] == RTH.settings.pitchPa) then
@@ -1630,6 +1681,18 @@ local function initForm(subform)
 			      RTH.settings.pitchPa = RTH.sensorPalist[i]
 			      system.pSave("RTHpitchId", RTH.settings.pitchId)
 			      system.pSave("RTHpitchPa", RTH.settings.pitchPa)			   
+			      return end),
+			{width=155, font=FONT_NORMAL, alignRight=false})
+
+      -- the Assist's yaw angle, for the yaw damping (Rescue Settings)
+      form.addRow(2)
+      form.addLabel({label="Yaw Sensor", font=FONT_NORMAL})
+      form.addSelectbox(RTH.sensorLalist, yawsel, true,
+			(function(i)
+			      RTH.settings.yawId = RTH.sensorIdlist[i]
+			      RTH.settings.yawPa = RTH.sensorPalist[i]
+			      system.pSave("RTHyawId", RTH.settings.yawId)
+			      system.pSave("RTHyawPa", RTH.settings.yawPa)
 			      return end),
 			{width=155, font=FONT_NORMAL, alignRight=false})
       --]]
@@ -2375,6 +2438,9 @@ local function init()
    RTH.settings.pitchId = system.pLoad("RTHpitchId", 0)
    RTH.settings.pitchPa = system.pLoad("RTHpitchPa", 0)      
 
+   RTH.settings.yawId = system.pLoad("RTHyawId", 0)
+   RTH.settings.yawPa = system.pLoad("RTHyawPa", 0)
+
    RTH.settings.onoffSw = system.pLoad("RTHonoffSw")
    RTH.settings.calSw = system.pLoad("RTHcalSw")
    RTH.settings.elevInput = system.pLoad("elevInput")
@@ -2404,6 +2470,7 @@ local function init()
    hdgCfg.vref = system.pLoad("cruiseKmh", 0) / 3.6
    steerCfg.law = system.pLoad("steerLaw", 1) == 2 and 2 or 1
    steerCfg.maxBank = system.pLoad("maxBank", 23)
+   steerCfg.yawDamp = system.pLoad("yawDamp", 10) / 10
    
    flyingOutbound = false
    calibrating = false
@@ -2416,7 +2483,8 @@ local function init()
       uid.expose("rscuSteer", function()
 	 return {law = steerCfg.law, maxBank = steerCfg.maxBank, ailDelay = ailDelay,
 		 ail = logAC, elev = logEC,
-		 elevPerAil = (logAC and math.abs(logAC) > 0.0) and logEC / math.abs(logAC) or nil}
+		 elevPerAil = (logAC and math.abs(logAC) > 0.0) and logEC / math.abs(logAC) or nil,
+		 yawRate = yawRate, yawDamp = steerCfg.yawDamp}
       end)
       uid.expose("rscuHist", function() return {speed = hdgHist.speed, n = #hdgHist} end)
       uid.expose("rscu", function()

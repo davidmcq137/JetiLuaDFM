@@ -4,7 +4,7 @@
  },
  "steps": [
   {
-   "log": "DFM-Rscu bank-angle steering into a light wind with the turn lag measured in Harry's 2026-12-05 logs (fixture rscu-yaw, SensorE DFM-Rscu/yaw): 10 m/s airspeed into 3 m/s of wind, 7 m/s over the ground; the nose turns about 2 s after the bank (REX Yaw). Harry's settings: Bank angle, Bank at full ail 25, delays 100 ms, GPS heading sensor. Experiment: logged, not checked. Coded by Claude Code with guidance from D. McQueeney"
+   "log": "DFM-Rscu 0.6.1205a yaw damping, steering home into a light wind with the turn lag measured in Harry's 2026-12-05 logs (fixture rscu-yaw, SensorE DFM-Rscu/yaw): 10 m/s airspeed into 3 m/s of wind, 7 m/s over the ground; the nose (the Assist's Yaw) turns about 2 s after the bank. Harry's settings: Bank angle, Bank at full ail 25, delays 100 ms, GPS heading sensor. Run 1 without yaw damping (1204a): logged, it weaves. Run 2 with yaw damping 1.0 (the default): it must hold course. Coded by Claude Code with guidance from D. McQueeney"
   },
   {
    "waitForm": true
@@ -45,6 +45,10 @@
    "waitSub": 11
   },
   {
+   "expect": "Yaw damping",
+   "value": 10
+  },
+  {
    "set": "Steering",
    "value": "Bank angle"
   },
@@ -77,6 +81,45 @@
    "value": 25
   },
   {
+   "log": "run 1: no yaw damping (as 1204a), logged"
+  },
+  {
+   "openForm": "DFM-Rscu"
+  },
+  {
+   "waitForm": true
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "link": "Rescue Settings"
+  },
+  {
+   "waitSub": 11
+  },
+  {
+   "set": "Yaw damping",
+   "value": 0
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "key": "KEY_ESC"
+  },
+  {
+   "waitClosed": true
+  },
+  {
+   "expectState": "rscuSteer.yawDamp",
+   "value": 0.0,
+   "tol": 0.001
+  },
+  {
    "sensorVars": {
     "xp": 0,
     "yp": 1000,
@@ -97,17 +140,29 @@
    "waitAudio": "rthenabled"
   },
   {
-   "log": "the turn for home and the first 40 s into the wind: course over ground (GPS Heading), bank (Roll) and Rscu's aileron"
+   "wait": 5000
+  },
+  {
+   "log": "the Yaw sensor gives Rscu the nose's turn rate"
+  },
+  {
+   "expectState": "rscuSteer.yawRate"
+  },
+  {
+   "wait": 20000
+  },
+  {
+   "log": "25 s after the turn for home: course over ground (GPS Heading) for 10 s; home is 259 deg"
   },
   {
    "sampleState": "sensorE.course",
    "angle": true,
-   "for": "40s",
-   "as": "course",
+   "for": "10s",
+   "as": "steady_0",
    "trace": 1000
   },
   {
-   "log": "knock the model 60 deg off course, then trace 30 s"
+   "log": "knock the model 60 deg off course, give it 15 s, then trace 10 s"
   },
   {
    "sensorVars": {
@@ -115,11 +170,122 @@
    }
   },
   {
+   "wait": 15000
+  },
+  {
    "sampleState": "sensorE.course",
    "angle": true,
-   "for": "30s",
-   "as": "knock",
+   "for": "10s",
+   "as": "knock_0",
    "trace": 1000
+  },
+  {
+   "setInput": "SA",
+   "value": -1
+  },
+  {
+   "waitAudio": "rescuemodeoff"
+  },
+  {
+   "log": "run 2: yaw damping 1.0"
+  },
+  {
+   "openForm": "DFM-Rscu"
+  },
+  {
+   "waitForm": true
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "link": "Rescue Settings"
+  },
+  {
+   "waitSub": 11
+  },
+  {
+   "set": "Yaw damping",
+   "value": 10
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "key": "KEY_ESC"
+  },
+  {
+   "waitClosed": true
+  },
+  {
+   "expectState": "rscuSteer.yawDamp",
+   "value": 1.0,
+   "tol": 0.001
+  },
+  {
+   "sensorVars": {
+    "xp": 0,
+    "yp": 1000,
+    "heading": 0,
+    "pitch": 0,
+    "r1": 0,
+    "r2": 0
+   }
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "setInput": "SA",
+   "value": 1
+  },
+  {
+   "waitAudio": "rthenabled"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "log": "the Yaw sensor gives Rscu the nose's turn rate"
+  },
+  {
+   "expectState": "rscuSteer.yawRate"
+  },
+  {
+   "wait": 20000
+  },
+  {
+   "log": "25 s after the turn for home: course over ground (GPS Heading) for 10 s; home is 259 deg"
+  },
+  {
+   "sampleState": "sensorE.course",
+   "angle": true,
+   "for": "10s",
+   "as": "steady_10",
+   "trace": 1000,
+   "maxSpread": 10
+  },
+  {
+   "log": "knock the model 60 deg off course, give it 15 s, then trace 10 s"
+  },
+  {
+   "sensorVars": {
+    "heading": 240
+   }
+  },
+  {
+   "wait": 15000
+  },
+  {
+   "sampleState": "sensorE.course",
+   "angle": true,
+   "for": "10s",
+   "as": "knock_10",
+   "trace": 1000,
+   "maxSpread": 10
   },
   {
    "setInput": "SA",
@@ -156,6 +322,9 @@
    "restore": "Ail ctl delay/avg (ms)"
   },
   {
+   "restore": "Yaw damping"
+  },
+  {
    "link": "<<<Back to main menu"
   },
   {
@@ -186,7 +355,7 @@
    "clearInput": true
   },
   {
-   "log": "DFM-Rscu yaw-lag leg finished"
+   "log": "DFM-Rscu yaw damping test finished"
   }
  ]
 }
