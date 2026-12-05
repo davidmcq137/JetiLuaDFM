@@ -69,12 +69,22 @@
                          lat/lon as strings ("41.340050") for full
                          precision; getState() then reports the matching
                          x, y. getState also has latStr/lonStr
-      setVars(tbl)      set any of xp, yp, heading, zp, pitch (the
+      setVars(tbl)      set any of xp, yp, heading, zp, pitch, or a
+                         variable of the GPS config's "vars" (the
                          persistent simulator state); the position is
                          re-encoded without stepping
       setField(f)       choose the GPS origin field by name or index, as
                          on SensorE's form
    The functions return true, or false and a message.
+   sensorEmulatorGPS.jsn can declare extra state variables for the
+   simulator, each with a start value and a formula evaluated once per
+   GPS step, like hString:
+      "vars": {"r1": {"init": 0, "step": "r1 + (O1(-25,25) - r1) * 0.15"},
+               "r2": {"init": 0, "step": "r2 + (r1 - r2) * 0.15"}}
+   All formulas of a step see the values of the previous step. The
+   variables are visible to every formula and sensor (luaExp) by name and
+   in getState().vars. (Coded by Claude Code with guidance from
+   D. McQueeney, 2026-12-05, for DFM-Rscu's turn-lag model.)
    sensorEmulatorGPS.jsn can give the origin as strings too:
       "lat0s": "41.340050", "lon0s": "-74.430933"
    These are used instead of lat0/lon0 when both are present: json.decode
@@ -197,6 +207,7 @@ local persistCRS            -- course over ground of the last GPS step
 local gpsQueue = {}
 local pubCRS                -- the course the sensor reports (delayed)
 local persistZP, persistPP
+local persistVars = {}      -- the GPS config's "vars": name -> value
 
 -- test driver control (system.SensorE)
 local paused = false       -- time and the GPS simulator are frozen
@@ -811,6 +822,12 @@ function emulator_getSensors()
       persistHH = GPSparms.heading or 0
       persistZP = GPSparms.zp or 0
       persistPP = GPSparms.pitch or 0
+      persistVars = {}
+      if type(GPSparms.vars) == "table" then
+	 for k, v in pairs(GPSparms.vars) do
+	    persistVars[k] = type(v) == "table" and tonumber(v.init) or 0
+	 end
+      end
       --print("persistXP", persistXP)
       --print("persistYP", persistYP)      
       --print("fg:", fg)
@@ -1041,6 +1058,7 @@ function emulator_getSensorByID(ID, Param)
 	 env.course = pubCRS or persistCRS or env.trueDir
 	 env.zp = persistZP or 0
 	 env.pitch = persistPP or 0
+	 for k, v in pairs(persistVars) do env[k] = v end
 	 
 	 --if GPSparms and GPSparms.startTime then
 	    --env.t = env.t + GPSparms.startTime
@@ -1095,6 +1113,15 @@ function emulator_getSensorByID(ID, Param)
 	       persistHH = gpsEval("hString", persistHH)
 	       persistPP = gpsEval("pString", persistPP)
 	       persistZP = gpsEval("zString", persistZP)
+	       if type(GPSparms.vars) == "table" then
+		  local new = {}
+		  for k, v in pairs(GPSparms.vars) do
+		     if type(v) == "table" and type(v.step) == "string" and v.step ~= "" then
+			new[k] = evalSrc("return " .. v.step, k) or 0
+		     end
+		  end
+		  for k, v in pairs(new) do persistVars[k] = v end
+	       end
 	    else
 	       xCart, yCart = persistXP or 0, persistYP or 0
 	    end
@@ -1434,6 +1461,7 @@ function SEapi.getState()
 	   held = holdXY ~= nil,
 	   xp = persistXP, yp = persistYP, heading = persistHH, zp = persistZP,
 	   pitch = persistPP, course = persistCRS, configDir = configDirUsed,
+	   vars = persistVars,
 	   field = fieldIdx and fieldnames[fieldIdx], gps = GPSparms ~= nil}
 end
 
@@ -1510,8 +1538,8 @@ function SEapi.setVars(tbl)
    if type(tbl) ~= "table" then return false, "setVars needs a table" end
    local known = {xp = true, yp = true, heading = true, zp = true, pitch = true}
    for k, val in pairs(tbl) do
-      if not known[k] then
-	 return false, "unknown variable " .. tostring(k) .. " (xp, yp, heading, zp, pitch)"
+      if not known[k] and persistVars[k] == nil then
+	 return false, "unknown variable " .. tostring(k) .. " (xp, yp, heading, zp, pitch or a GPS config var)"
       end
       if not tonumber(val) then return false, k .. " must be a number" end
    end
@@ -1521,7 +1549,8 @@ function SEapi.setVars(tbl)
       elseif k == "yp" then persistYP = val
       elseif k == "heading" then persistHH = val
       elseif k == "zp" then persistZP = val
-      else persistPP = val end
+      elseif k == "pitch" then persistPP = val
+      else persistVars[k] = val end
    end
    -- a moved model has no GPS history (see latencyMs)
    if tbl.xp or tbl.yp then gpsQueue = {}; pubCRS = nil end

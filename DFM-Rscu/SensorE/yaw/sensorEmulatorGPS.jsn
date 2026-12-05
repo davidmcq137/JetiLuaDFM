@@ -1,0 +1,25 @@
+{
+    "_comment": "Harry's Cularis into a light wind with the turn lag of his 2026-12-05 logs (12-46-18, 12-59-41): 10 m/s airspeed into 3 m/s of wind (7 m/s over the ground); bank (pitch) follows 25 deg x aileron through a 0.6 s lag; the nose turns at g tan(bank)/8 deg/s (fitted) through two 1.2 s lags (r1, r2), so the turn starts about 2 s after the bank, as REX Yaw shows; GPS 600 ms late. Coded by Claude Code with guidance from D. McQueeney",
+    "lat0": 41.34005,
+    "lon0": -74.430933,
+    "lat0s": "41.340050",
+    "lon0s": "-74.430933",
+    "rE": 6378137,
+    "trueDir": 78.88,
+    "startTime": 30,
+    "xp": 0,
+    "yp": 0,
+    "zp": 100,
+    "heading": 20,
+    "pitch": 0,
+    "vars": {
+	"r1": {"init": 0, "step": "r1 + (math.deg(9.81 * math.tan(math.rad(pitch)) / 8) - r1) * 0.1535"},
+	"r2": {"init": 0, "step": "r2 + (r1 - r2) * 0.1535"}
+    },
+    "hString": "heading + 0.2 * r2",
+    "pString": "pitch + (O1(-25,25) - pitch) * 0.2835",
+    "xString": "xp + 0.2 * 10 * math.sin(math.rad(heading))",
+    "yString": "yp + 0.2 * (10 * math.cos(math.rad(heading)) + 3)",
+    "zString": "zp",
+    "latencyMs": 600
+}
