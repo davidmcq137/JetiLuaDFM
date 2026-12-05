@@ -22,7 +22,7 @@
 
 local appName = "DFM-Rscu"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-local appVersion = "0.6.1204a"
+local appVersion = "0.6.1204b"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -2416,7 +2416,7 @@ local function init()
       uid.expose("rscuSteer", function()
 	 return {law = steerCfg.law, maxBank = steerCfg.maxBank, ailDelay = ailDelay,
 		 ail = logAC, elev = logEC,
-		 elevPerAil = (logAC and logAC ~= 0) and logEC / math.abs(logAC) or nil}
+		 elevPerAil = (logAC and math.abs(logAC) > 0.0) and logEC / math.abs(logAC) or nil}
       end)
       uid.expose("rscuHist", function() return {speed = hdgHist.speed, n = #hdgHist} end)
       uid.expose("rscu", function()
