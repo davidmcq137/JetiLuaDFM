@@ -22,7 +22,7 @@
 
 local appName = "DFM-Rscu"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-local appVersion = "0.6.1126a"
+local appVersion = "0.6.1204a"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -516,9 +516,12 @@ local hdgCfg = {mode = 0, dist = 10, maxMs = 3000, vref = 0}
 -- one. The Amix curve gave full aileron for any error over 36 deg, and
 -- with about 2 s from aileron to bank and the GPS course about 0.6 s late
 -- the course swung +-70 deg into the wind. maxBank (menu "Bank at full
--- aileron") is the Assist's bank at full aileron. The elevator follows
--- the load factor: maxElevGain (calibrated at full bank) times
--- (1/cos(bank) - 1) / (1/cos(maxBank) - 1)
+-- aileron") is the Assist's bank at full aileron. The elevator is
+-- linear in the aileron: maxElevGain (calibrated at full bank) times
+-- |aileron| (0.6.1204a). 1126a used the load factor,
+-- (1/cos(bank) - 1) / (1/cos(maxBank) - 1), but that gives only about a
+-- quarter of the gain at half aileron, and Harry's 2026-12-04 flight lost
+-- most of its height on those partial-bank legs (58 m on one leg)
 local steerCfg = {law = 1, maxBank = 23}
 local STEERTAU = 4       -- s
 local STEERMINVG = 3     -- m/s, the groundspeed used when slower or unknown
@@ -532,13 +535,9 @@ local function bankAileron(steer, vg)
 end
 
 -- the up elevator for that aileron: the calibrated gain at full bank,
--- scaled by the extra load factor
+-- linear in the aileron
 local function bankElevator(ail)
-   local mb = math.rad(steerCfg.maxBank)
-   local full = 1 / math.cos(mb) - 1
-   if full <= 0 then return 0 end
-   local k = (1 / math.cos(ail * mb) - 1) / full
-   return -RTH.settings.maxElevGain / 100 * k
+   return -RTH.settings.maxElevGain / 100 * math.abs(ail)
 end
 local hdgHist = {}
 local HDGSAMPLEMS = 200
@@ -2416,7 +2415,8 @@ local function init()
       uid.expose("rscuHdg", function() return hdgCfg end)
       uid.expose("rscuSteer", function()
 	 return {law = steerCfg.law, maxBank = steerCfg.maxBank, ailDelay = ailDelay,
-		 ail = logAC, elev = logEC}
+		 ail = logAC, elev = logEC,
+		 elevPerAil = (logAC and logAC ~= 0) and logEC / math.abs(logAC) or nil}
       end)
       uid.expose("rscuHist", function() return {speed = hdgHist.speed, n = #hdgHist} end)
       uid.expose("rscu", function()

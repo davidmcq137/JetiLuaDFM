@@ -90,6 +90,15 @@
   {"expectControl": "Rscu Steering", "min": 0.015, "max": 0.035},
   {"expectControl": "Rscu Elevator", "value": 0},
 
+  {"log": "same 4.5 deg error with the bank-angle law (0.6.1204a): a partial aileron, and the up elevator is linear in it, 0.4 x |aileron| (1126a's load-factor law gave about a quarter of that at half aileron)"},
+  {"set": "Steering", "value": "Bank angle"},
+  {"wait": 1000},
+  {"expectState": "rscuSteer.law", "value": 1},
+  {"expectState": "rscuSteer.ail", "min": 0.001, "max": 0.9},
+  {"expectState": "rscuSteer.elevPerAil", "value": 0.4, "tol": 0.005},
+  {"set": "Steering", "value": "Curves"},
+  {"wait": 500},
+
   {"log": "inside the circle: turning outbound. Geometry says hard left, but the preferred turn (right) is held for 4 s"},
   {"sensorPosition": {"lat": "$zl", "lon": "$zo", "north": 50}},
   {"waitAudio": "turningoutbound", "timeout": "3s"},
