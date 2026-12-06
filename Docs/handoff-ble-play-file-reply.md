@@ -21,9 +21,10 @@ the Mac session on JAFO (the iOS app) and JAFO for Android. It answers
 
 ## On the TX
 
-- **Folder:** the pilot puts the files in **`/Apps/DFM-BLE/`** (as DFM-SpdA
-  and DFM-Crow do with theirs). JAFO's help text can say so.
-- **Played** with `system.playFile("/Apps/DFM-BLE/<name>", AUDIO_QUEUE)`:
+- **Folder:** the pilot puts the files in **`/Apps/DFM-BLE/Audio/`**, as
+  the newer DFM apps (DFM-Maps, DFM-Rscu, DFM-Path) keep theirs. JAFO's
+  help text can say so. (DFM-BLE 0.14 used `/Apps/DFM-BLE/`; 0.15, the same day, moved it.)
+- **Played** with `system.playFile("/Apps/DFM-BLE/Audio/<name>", AUDIO_QUEUE)`:
   queued after the TX's own announcements, and two in a row play in order.
   A missing file plays nothing.
 - **Names:** letters, digits, `.`, `_`, `-` and spaces only; anything else
@@ -42,7 +43,7 @@ types need DFM-BLE changes only. Its status frames are unchanged.
 
 ## Versions and tests
 
-- **DFM-BLE 0.14** and **dfmBleESP 7c3655c** (main), on both our boards' next flash; the HUD board has it now.
+- **DFM-BLE 0.15** (0.14 had the old folder) and **dfmBleESP 7c3655c** (main), on both our boards' next flash; the HUD board has it now.
 - **This works on the user's DS-24 II too:** the ESP32 board goes inside it,
   so JAFO connects to the board, not to the TX's own Bluetooth.
 - Tested 2026-12-05: desktop tests (frames split and mixed with log text,

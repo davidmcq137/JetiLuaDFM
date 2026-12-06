@@ -26,7 +26,8 @@
    and passes on what the phone (the iOS app) writes, in a frame as above,
    always with a CRC:
      0x30 FromPhone type data
-       type 1: play a file, data = its name; played from FILE_DIR, queued.
+       type 1: play a file, data = its name; played from FILE_DIR
+       (/Apps/DFM-BLE/Audio/), queued.
        Other types are ignored, so the iOS app can add some ahead of us.
 
    Derived from DFM-HUD (serial set-up, sensor list, GPIO control).
@@ -49,6 +50,7 @@
           which slot they use
      0.14 messages from the iOS app through the ESP32; the first plays a
           sound file (the glasses' Maneuver screen announces passes)
+     0.15 the sound files move to an Audio folder, as in the other DFM apps
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -58,13 +60,13 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.14"
+local appVersion = "0.15"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
 local CMD_FROM_PHONE = 0x30 -- ESP32 to TX
 local PHONE_PLAY = 1        -- FromPhone type: play a file
-local FILE_DIR = "/Apps/DFM-BLE/" -- where the pilot puts the sound files
+local FILE_DIR = "/Apps/DFM-BLE/Audio/" -- the sound files, as in the other DFM apps
 local MAX_PHONE_FRAME = 7 + 33    -- a type byte and 32 bytes of data
 local PROTOCOL_VERSION = 1
 local FMT_CRC = 0x20
