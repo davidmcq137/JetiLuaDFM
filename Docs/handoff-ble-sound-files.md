@@ -17,6 +17,7 @@ on 0x3C01): lower case, no spaces, with `.wav`.
 | The model comes over the screen, drawing starts | `enteringbox.wav` |
 | The model leaves the screen, drawing stops | `maneuvercomplete.wav` |
 | The pilot moves to the next maneuver (then the figure's name) | `nextmaneuver.wav` |
+| The glasses' battery drops below the threshold (`handoff-glasses-battery-gesture.md`) | `glassesbatterylow.wav` |
 
 | Figure | File |
 |---|---|

@@ -28,9 +28,11 @@ flat battery comes as a surprise: the glasses just go dark.
   Where it goes on each screen is your call (a corner the gauges don't use).
 - **On the TX (optional, uses what exists):** one announcement when the
   level first drops below the threshold, through the play-file channel
-  (`handoff-ble-play-file-reply.md`): write type 1 with a fixed name such
-  as `glasses_battery_low.wav` to 0x3C01. The pilot puts that file in
-  `/Apps/DFM-BLE/Audio/`; without it nothing is heard. Works only through
+  (`handoff-ble-play-file-reply.md`): write type 1 with the name
+  **`glassesbatterylow.wav`** to 0x3C01 (exactly that: lower case, no
+  spaces or underscores). The user has recorded it; it is in
+  `/Apps/DFM-BLE/Audio/` with the other sounds, and a pilot without it
+  hears nothing. Works only through
   our ESP32 board (it is going inside the user's DS-24 II).
 - **Once per drop, not every 30 s:** announce again only after the level
   has gone back above the threshold plus a margin (say +5 %, so a level
