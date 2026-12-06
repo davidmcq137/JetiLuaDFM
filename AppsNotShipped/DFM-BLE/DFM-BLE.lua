@@ -23,6 +23,11 @@
    The ESP32 answers with 0xFF 0xA2 0x00 0x06 code 0xAA:
      0x20 phone connected, 0x21 no phone, 0x22 phone receiving (these three
      also every 5 s as a heartbeat), 0x23 link error, 0x24 ESP32 started.
+   and passes on what the phone (the iOS app) writes, in a frame as above,
+   always with a CRC:
+     0x30 FromPhone type data
+       type 1: play a file, data = its name; played from FILE_DIR, queued.
+       Other types are ignored, so the iOS app can add some ahead of us.
 
    Derived from DFM-HUD (serial set-up, sensor list, GPIO control).
 
@@ -42,6 +47,8 @@
      0.13 8 numbered slots, each any control the pilot picks, replace P1-P8
           and the brake and gear switches; the iOS app's glasses screens say
           which slot they use
+     0.14 messages from the iOS app through the ESP32; the first plays a
+          sound file (the glasses' Maneuver screen announces passes)
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -51,10 +58,14 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.13"
+local appVersion = "0.14"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
+local CMD_FROM_PHONE = 0x30 -- ESP32 to TX
+local PHONE_PLAY = 1        -- FromPhone type: play a file
+local FILE_DIR = "/Apps/DFM-BLE/" -- where the pilot puts the sound files
+local MAX_PHONE_FRAME = 7 + 33    -- a type byte and 32 bytes of data
 local PROTOCOL_VERSION = 1
 local FMT_CRC = 0x20
 
@@ -151,7 +162,7 @@ local rescanWanted = true -- read the sensor list on the next loop
 local lastSend, lastDescribe, lastScan
 
 local esp = {seen = nil, phone = ST_NO_PHONE, errors = 0, starts = 0}
-local stats = {sent = 0, writeErrors = 0, valuesPerSec = 0}
+local stats = {sent = 0, writeErrors = 0, valuesPerSec = 0, fromPhone = 0}
 local valueCount, valueCountStart = 0, 0
 
 local rxBuf = ""
@@ -534,23 +545,66 @@ local function handleStatus(code)
    end
 end
 
--- Finds 0xFF 0xA2 0x00 0x06 code 0xAA frames, skipping anything else (on
--- USB in the emulator, the ESP32's log text arrives on the same port).
+-- A message the phone wrote, passed on by the ESP32: type, then data.
+local function handlePhone(msg)
+   stats.fromPhone = stats.fromPhone + 1
+   local kind, data = msg:byte(1), msg:sub(2)
+   if kind == PHONE_PLAY then
+      -- a plain name only, so the phone can't reach other folders
+      if data:find("^[%w%._%- ]+$") then
+	 print(appName .. ": play " .. FILE_DIR .. data)
+	 system.playFile(FILE_DIR .. data, AUDIO_QUEUE)
+      else
+	 print(appName .. ": play: bad file name refused")
+      end
+   end
+end
+
+-- The CRC for frames from the ESP32: always checked, in Lua if need be.
+local function rxCrc(data)
+   return (crcFn or luaCrc16)(data)
+end
+
+-- Finds the ESP32's frames, skipping anything else (on USB in the
+-- emulator, the ESP32's log text arrives on the same port):
+-- status 0xFF 0xA2 0x00 0x06 code 0xAA, and FromPhone 0xEE 0x30 ... 0xBB.
 local function onRead(data)
    rxBuf = rxBuf .. data
    while true do
       local i = string.find(rxBuf, "\xFF\xA2\x00\x06", 1, true)
-      if not i then
+      local j = string.find(rxBuf, "\xEE\x30", 1, true)
+      if not i and not j then
 	 if #rxBuf > 5 then rxBuf = string.sub(rxBuf, -5) end
 	 return
       end
-      if #rxBuf < i + 5 then
-	 rxBuf = string.sub(rxBuf, i)
-	 return
+      if j and (not i or j < i) then
+	 -- 0xEE 0x30 fmt len payload crc(2) 0xBB, with a CRC
+	 if #rxBuf < j + 3 then rxBuf = string.sub(rxBuf, j) return end
+	 local fmt, len = string.byte(rxBuf, j + 2, j + 3)
+	 if fmt ~= FMT_CRC or len < 8 or len > MAX_PHONE_FRAME then
+	    rxBuf = string.sub(rxBuf, j + 1) -- not one: look further on
+	 elseif #rxBuf < j + len - 1 then
+	    rxBuf = string.sub(rxBuf, j)
+	    return
+	 else
+	    local f = string.sub(rxBuf, j, j + len - 1)
+	    local lo, hi, foot = string.byte(f, len - 2, len)
+	    if foot == FOOT and rxCrc(f:sub(1, len - 3)) == lo | (hi << 8) then
+	       rxBuf = string.sub(rxBuf, j + len)
+	       handlePhone(f:sub(5, len - 3))
+	    else
+	       rxBuf = string.sub(rxBuf, j + 1)
+	    end
+	 end
+      else
+	 if #rxBuf < i + 5 then
+	    rxBuf = string.sub(rxBuf, i)
+	    return
+	 end
+	 local code, foot = string.byte(rxBuf, i + 4, i + 5)
+	 rxBuf = string.sub(rxBuf, i + 6)
+	 if foot == 0xAA then handleStatus(code) end
       end
-      local code, foot = string.byte(rxBuf, i + 4, i + 5)
-      rxBuf = string.sub(rxBuf, i + 6)
-      if foot == 0xAA then handleStatus(code) end
    end
 end
 
@@ -625,7 +679,12 @@ end
 
 local function phoneText()
    if not esp.seen then return "-" end
-   if esp.phone == ST_RECEIVING then return "receiving" end
+   if esp.phone == ST_RECEIVING then
+      if stats.fromPhone > 0 then
+	 return string.format("receiving, %d msgs", stats.fromPhone)
+      end
+      return "receiving"
+   end
    if esp.phone == ST_CONNECTED then return "connected" end
    return "not connected"
 end
