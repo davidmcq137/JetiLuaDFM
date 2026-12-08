@@ -1086,7 +1086,7 @@ function emulator_getSensorByID(ID, Param)
 	 -- e.g. "a=a+1". But can also specify a return value from luaFunc
 	 -- e.g. "a=a+1; return S1(a,100)"
 	 -- but warn user if they try to return values from both .. if they do that we take the
-	 -- luaFunc return value as the result
+	 -- luaExp return value as the result
 
 	 if returnTbl.type == 5 then
 	    -- UTC (+ gpsZone) from the clock: decimals 0 is the time, else the date (the
