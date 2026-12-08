@@ -95,7 +95,7 @@ are skipped under TestMitter and counted as *skipped*, never passed.
    ```
    It supplies GPS maths in doubles (as the TX does), the wall clock,
    sleep, and `json`: the real Lua CJSON 2.1.0 (`TestMX/cjson`), which
-   JETI's library is based on. Rebuild after pulling this change.
+   JETI's library is based on.
 3. **App links.** Apps load from `Apps/<App>.lua`, a gitignored link to
    the app's folder. `run-tests.sh` makes the ones it needs; for others:
    ```sh
@@ -183,7 +183,7 @@ does:
   {"log": "DFM-Maps no-fly test: field BDS458 or BDS320 ..."},
   {"waitForm": true},
   {"waitSub": 1},
-  {"waitMessage": "Current location", "anyTime": true},
+  {"waitMessage": "Maps: ", "anyTime": true},
   {"expectState": "maps.activeField", "oneOf": ["BDS458", "BDS320"]},
   {"expectState": "noFly.polygons", "value": 2},
 ```
@@ -222,15 +222,16 @@ does:
   {"sensorPosition": {"lat": "41.340050", "lon": "-74.430933"}},
   {"wait": 2000},
   {"expectState": "noFly.inside", "value": false},
-  {"sensorPosition": {"lat": "41.339862375", "lon": "-74.429253371", "east": -3}},
-  {"waitAudio": "no_fly"},
+  {"sensorPosition": {"lat": "41.339985035", "lon": "-74.429830046"}},
+  {"waitAudio": "warning_no_fly_zone"},
   {"waitVibration": "left", "profile": 3},
 ```
 
 - `setInput` moves a stick or slider, for the target and for SensorE.
   Here P8 is SensorE's speed slider.
 - `sensorPause` freezes SensorE; `sensorPosition` holds the GPS at a
-  point, optionally offset in metres. Write lat/lon as strings (see 6.3).
+  point (optionally offset in metres, with `"north"` and `"east"`).
+  Write lat/lon as strings (see 6.3).
 - `waitAudio` and `waitVibration` wait for the target to announce
   something. Add `"absent": true, "for": "3s"` to require that nothing
   comes.
@@ -238,6 +239,10 @@ does:
 To find what is on the screen while writing a script, use
 `{"dumpText": true}`. It logs every text and image of the next frame with
 its x, y.
+
+[`UIDriver.md`](../UIDriver/UIDriver.md) has a quick start with a
+five-step script, the rules every script follows (section 4 there) and
+a tested example for each group of steps.
 
 ### 3.3 Letting the app show its internals (app hooks)
 
@@ -267,6 +272,7 @@ end
 
 Keep hooks free of side effects. They don't run on the TX, so a hook that
 changes something makes the emulator behave differently from the TX.
+More in [`UIDriver.md`](../UIDriver/UIDriver.md), section 6.
 
 ### 3.4 Steps that only apply to some TXs: `onlyIf`
 
@@ -297,8 +303,8 @@ Under `testmx-uid.lua` an app never sees the pilot's working files
 Writes always go to the run folder, so a test can't change the working
 data. CI sees exactly the same files, because it has only what git has.
 
-There are two kinds of fixture, each in `TestMX/fixtures/<name>/`, laid
-out like the SD card (`Apps/DFM-Maps/...`):
+The main kinds of fixture, each in `TestMX/fixtures/<name>/`, laid out
+like the SD card (`Apps/DFM-Maps/...`):
 
 - **Field data**, made from the working data by a script:
   `sh TestMX/fixtures/maps-bds.sh 458` makes `maps-bds458` (the Black
@@ -307,6 +313,16 @@ out like the SD card (`Apps/DFM-Maps/...`):
 - **Settings presets**, written by hand, holding only the settings the
   test needs. `maps-tri/Apps/DFM-Maps/M-TestMX.jsn` is just
   `{"triEnabled": true}`; the app's init defaults fill in the rest.
+- **Old files**, written by an earlier version of an app, to test that
+  a new version still reads them: `dial-113` (DFM-Dial 1.13 settings),
+  `batt-25` and `batt-moved` (DFM-Batt 2.5 files).
+- **A pilot's data** for a longer test: `batt-26` has two battery
+  groups with cycle histories and two models.
+- **Test settings.** A fixture can also supply an app's
+  `UIDriver/config.jsn`: `rscu-hdg` holds only that file, with a
+  `sensorConfig` that picks the SensorE variant `DFM-Rscu/hdg`.
+
+[`fixtures/README.txt`](fixtures/README.txt) says more about each kind.
 
 Stack them, preset first: `--fixture maps-tri,maps-bds458`. Fixtures use
 the model name `TestMX` (`--model TestMX`), never the pilot's own.
@@ -324,7 +340,7 @@ are what a fixture has to supply.
 | Profile | Plays | Source of the numbers |
 |---|---|---|
 | `emu-ds24ii-606` (default) | the JETI Studio 6.06 emulator as a DS-24 II | EnvDump, FontDump, GpsTest on the emulator |
-| `ds24ii-606` | a real DS-24 II on 6.06 | partly guessed; Harry's FontDump/EnvDump still to come |
+| `ds24ii-606` | a real DS-24 II on 6.06 | EnvDump, FontDump on Harry's TX (2026-11-22) |
 | `ds24-508` | a DS-24 on fw 5.08 | EnvDump, FontDump, GpsTest on the pilot's TX |
 | `ds16-506` | a mono DS-16 on 5.06 | EnvDump, FontDump on the pilot's TX |
 
@@ -336,7 +352,8 @@ A profile sets:
 - `declareGlobal` and off-screen rendering (DS-24 II only);
 - which libraries an app can see. A real TX has no `debug`, `os` or
   `coroutine`; the emulator has them.
-- string collation, `package.path`, and where the clock starts.
+- string collation, `package.path`, and where the clock starts;
+- whether images swap red and blue (the real DS-24 II does).
 
 TX profiles report "not the emulator" to `getDeviceType()`. UIDriver,
 SensorE and SensorL check `system.TestMX`, which TestMitter sets, so they
@@ -418,13 +435,13 @@ push to dev and check the run with `gh run list --branch dev` and
 
 ## 4. Script language: steps by task
 
-This section is a map; the full detail of every step and option is in the
+This section is a map; the full detail of every step and option is in
 [`UIDriver/UIDriver.md`](../UIDriver/UIDriver.md).
 
 | Task | Steps |
 |---|---|
 | Wait for the UI | `waitForm`, `waitSub`, `waitClosed`, `waitTelem`, `wait` |
-| Operate the form | `set`, `expect`, `expectSub`, `link`, `key`, `button`, `answer`, `close`, `restore` |
+| Operate the form | `set`, `expect`, `expectSub`, `link`, `key`, `button`, `focus`, `answer`, `close`, `restore` |
 | Telemetry windows | `telemKey`, `telemButton`, `expectTelemButton` |
 | Read the screen | `expectText`, `expectNoText`, `waitText`, `expectImage`, `expectNoImage`, `waitImage`, `dumpText` (`"win": 1`, `"region"`, `"exact"`) |
 | App internals | `expectState` (`value`, `min`/`max`, `tol`, `oneOf`, `notValue`), `remember` ... `"$name"`, `waitEvent`, `sampleState`, `setState` |
@@ -435,6 +452,7 @@ This section is a map; the full detail of every step and option is in the
 | CPU | `cpuStart`, `cpuCheck` |
 | Files | `expectFile` |
 | People | `confirm` (SKIP when unattended), `note` |
+| TestMitter only | `restartApp`, `openForm` (SKIP in the emulator) |
 | Structure | `log`, `repeat`, `"onlyIf"` on any step, `"timeout"` and `"gap"` on any step |
 
 Durations are numbers (ms) or strings with units: `"500ms"`, `"90s"`,
@@ -621,21 +639,30 @@ hold in both (checked by JsonProbe against the emulator):
 
 ## 7. The current suite
 
-`TestMX/test/run-tests.sh` runs 38 tests:
+`TestMX/test/run-tests.sh` runs 52 tests (2026-12-08). The emulator
+profile is `emu-ds24ii-606` unless another is named.
 
 | Test | Checks |
 |---|---|
 | GpsTest on `emu-ds24ii-606` and `ds24-508` | GPS maths match the emulator's and the DS-24's output line for line |
 | EnvDump on four profiles | the environment an app sees matches the measured one (constants, libraries, sizes) |
 | FontDump on four profiles | text sizes match the measured fonts |
-| JsonProbe on `emu-ds24ii-606` | `json.encode`/`decode` match the emulator's (Lua CJSON) case by case |
+| JsonProbe | `json.encode`/`decode` match the emulator's (Lua CJSON) case by case |
 | DFM-TimG `timg-test`, `hud-test` | timer logic on the Georgia Jets log (SensorL); `hud-test` with the real DFM-HUD reading TimG's times |
-| DFM-Maps `nofly-test`, `maps-smoke` | no-fly zones, announcements, stick shake, map view and triangle, on the 458 maps (emulator profile) and the 320 maps (DS-24 5.08) |
+| DFM-Maps `nofly-test`, `maps-smoke`, each on two TXs | no-fly zones, announcements, stick shake, map view and triangle, on the 458 maps (emulator profile) and the 320 maps (`ds24-508`) |
+| DFM-Maps `maps-incompat` on `ds24-508` | DS-24 II maps on a DS-24: Maps says "Incompatible maps" and does nothing else |
+| DFM-Maps clock check (`test/maps-clock.lua`) | the TX clock check against GPS time and the field's UTC offset, 25 cases; a Lua driver, not a UIDriver script |
 | DFM-HUD `engo-test` on `emu-ds24ii-606` and `ds24ii-606` | glasses handshake, config upload, battery polls and well-formed gauge frames, against the fake Engo glasses |
-| DFM-SWT `swt-presses` on `emu-ds24ii-606` | 1 press, 2 presses and a long press each pulse their control, with the negative clock and a real model file |
-| DFM-Rscu `rscu-test`, `rscu-controls-test` on `emu-ds24ii-606` | inputboxes, mixer calibration, rescue on/off; steering and elevator outputs during a rescue |
-| DFM-Path `path-controls-test` on `emu-ds24ii-606` | steering and elevator on the saved path, the altitude loop and a 0-100% manual altitude control |
+| DFM-SWT `swt-presses` | 1 press, 2 presses and a long press each pulse their control, with the negative clock and a real model file |
+| DFM-Rscu `rscu-test`, `rscu-controls-test` | inputboxes, mixer calibration, rescue on/off; steering and elevator outputs during a rescue |
+| DFM-Rscu `rscu-hdg-sensor` | heading taken from a GPS course sensor (fixture `rscu-hdg`, SensorE variant `hdg`) |
+| DFM-Rscu `rscu-slow-leg`, `rscu-wind-leg`, `rscu-assist-leg`, `rscu-yaw-leg` | steering home in SensorE flight models: slowly on the GPS grid, into a strong wind, with a modelled JETI Assist, and with a 2 s turn lag and yaw damping (fixtures `rscu-slow`, `rscu-wind`, `rscu-assist`, `rscu-yaw`) |
+| DFM-Path `path-controls-test` | steering and elevator on the saved path, the altitude loop and a 0-100% manual altitude control |
 | DFM-Dial `warn-roundtrip`, `upgrade-113` | "no warning" saves as `false`, never `null` (1.14), across two restarts (`restartApp`); a 1.13 file with `[null,5]` (fixture `dial-113`) loads, runs and is saved clean |
 | DFM-Batt `flight`, `f1-model-group`, `hidden-pack`, `clr-pack`, `double-select`, `delete-group`, `upgrade-25`, `group-moved` | a whole flight with SensorE's IBP (the battery choice opens when the RX appears: a parent-0 form), one test per bug fixed in 2.6, and 2.5 files (fixtures `batt-25`, `batt-moved`) loading with every pack and cycle count kept |
 | DFM-Batt `many-flights`, `two-models`, `reselect`, `clear-all`, `clear-groups` | a pilot's day on fixture `batt-26`: three flights with the TX off and on between (one cycle per chosen pack, nothing else changes), two models taking turns with the shared table (`restartApp` with `model`), and the Settings links, reopened with `openForm` |
-| DFM-InsP `seq-stale-target`, `seq-new-entry`, `seq-image-change`, `panel-list`, `bad-settings` | the panel sequencer, panel numbering through adds and deletes, image changes, and a bad settings file |
+| DFM-InsP `seq-stale-target`, `seq-new-entry`, `seq-image-change`, `panel-list`, `bad-settings` | the panel sequencer, panel numbering through adds and deletes, image changes, and a bad settings file (fixtures `insp-aaa`, `insp-bad`) |
+| DFM-InsP `var-units`, `virtual-gauge` | Lua variables from sensors in the default units; virtual gauges without a radius, and the gauges after them (fixtures `insp-units`, `insp-vgauge`) |
+
+The list changes often. `run-tests.sh` is the authority: each test
+prints its own `PASS:` line.
