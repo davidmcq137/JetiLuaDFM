@@ -94,7 +94,9 @@ local sensorE_Global = {emulator_init=true, emulator_vibration=true, emulator_pl
 local appName="Sensor Emulator"
 --local appShort="SensorE"
 --local appDir=appShort.."/"
-local appVersion="1.00"
+-- on the date scheme of the other apps: major.minor.MMDDx, a new letter
+-- for every push that changes this file
+local appVersion="1.0.1208a"
 local appAuthor="DFM"
 
 local sensorTbl={}
@@ -362,6 +364,7 @@ end
 
 
 local function initForm()
+   form.setTitle("Sensor Emulator " .. appVersion)
    form.addRow(2)
    form.addLabel({label="Select Field for GPS Origin", width=220})
    form.addSelectbox(fieldnames, fieldIdx, true, fieldIdxChanged)
@@ -1292,6 +1295,8 @@ local function init()
 
    local fg
 
+   print("SensorE: version " .. appVersion)
+
    
 --[[
    declareGlobal(emulator_init, emulator_init)
@@ -1353,9 +1358,6 @@ end
 
 
 local function loop()
-   if appVersion ~= "1.00" then
-      --print("ERROR!!!!!") -- WTF??
-   end
 end
 
 --------------------------------------------------------------------------------

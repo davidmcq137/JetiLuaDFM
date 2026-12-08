@@ -60,9 +60,10 @@ of `Apps/`.
    applications. The order doesn't matter (section 7). Your app's
    sensor menu now lists "EGT". Move P5 and the value follows.
 
-The console shows what SensorE read:
+The console shows SensorE's version and what it read:
 
 ```
+SensorE: version 1.0.1208a
 SensorE: Sensor config: Apps/MyApp/SensorE/sensorEmulator.jsn
 SensorE: Info - No GPS file Apps/MyApp/SensorE/sensorEmulatorGPS.jsn
 ```
@@ -618,6 +619,7 @@ message.
 
 | Message | Meaning |
 |---|---|
+| `SensorE: version 1.0.1208a` | the version, as major.minor.MMDDx: the date and a letter for each change that day. It is also the title of SensorE's form |
 | `SensorE: Sensor config: <file>` | the sensor file in use. Check this first when the sensors are not the ones you expect |
 | `SensorE: GPS config: <file>` | the GPS file in use |
 | `SensorE: Info - No GPS file <file>` | no flight simulator; fine if you have no GPS |

@@ -53,9 +53,10 @@ the parent of `Apps/`.
    sensor menus now list the sensors of the logged model, and their
    values follow the flight.
 
-The console shows what SensorL read:
+The console shows SensorL's version and what it read:
 
 ```
+SensorL: version 1.0.1208a
 SensorL: Header line: # Tomahawk VJ
 SensorL: Using Log file: Log/20190926/16-56-45.log
 ```
@@ -227,7 +228,8 @@ A label that several sensors share (A1, EGT) is shown with its sensor's
 name in front.
 
 SensorL also adds "Log File Player" to the Applications menu. That form
-is empty: it is a placeholder for the ideas in section 8.
+shows only SensorL's version in its title: it is a placeholder for the
+ideas in section 8.
 
 ---
 
@@ -269,6 +271,7 @@ forward again, reads at most 10 s of log.
 
 | Message | Meaning |
 |---|---|
+| `SensorL: version 1.0.1208a` | the version, as major.minor.MMDDx: the date and a letter for each change that day. It is also the title of the "Log File Player" form |
 | `SensorL: Header line: # <model>` | the model name in the log's first line |
 | `SensorL: Using Log file: <file>` | the log in use |
 | `SensorL: Cannot read Apps/SensorL/SensorL.jsn` | the settings file is missing |

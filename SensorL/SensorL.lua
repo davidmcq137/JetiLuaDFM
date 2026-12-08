@@ -86,7 +86,9 @@ setmetatable(_G, {
 local appShort="SensorL"
 local appName="Sensor LogFile Emulator"
 local appDir="Apps/" .. appShort .. "/"
-local appVersion="1.00"
+-- on the date scheme of the other apps: major.minor.MMDDx, a new letter
+-- for every push that changes this file
+local appVersion="1.0.1208a"
 local appAuthor="DFM"
 
 -- Emulator only: on a transmitter it would replace the real sensors
@@ -1168,6 +1170,7 @@ local function telePrint()
 end
 
 local function initForm(sf)
+   form.setTitle("Log File Player " .. appVersion)
    print("initForm - sf:", sf)
 end
 
@@ -1180,7 +1183,7 @@ end
 
 
 local function init()
-   --print("SensorL init()")
+   print("SensorL: version " .. appVersion)
    system.registerTelemetry(1, appName, 4, telePrint, {"SL1", "SL2", "SL3", "SL4"})
    system.registerForm(1, MENU_APPS, "Log File Player", initForm, keyForm, prtForm)
    
