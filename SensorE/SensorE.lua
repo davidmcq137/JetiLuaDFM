@@ -7,8 +7,9 @@
    start, the config files (sensorEmulator.jsn, sensorEmulatorGPS.jsn),
    the clock, the test API (system.SensorE) and examples.
 
-   In short: start this app before the apps that use sensors. The first
-   system.getSensors() call loads the config from the folder named by
+   In short: add this app to the model's Lua apps along with the apps
+   that use sensors (the order doesn't matter: every file is loaded
+   before any init() runs). The first system.getSensors() call loads the config from the folder named by
    "configDir" in Apps/SensorE.jsn (or chosen by UIDriver), and starts
    the simulation.
 

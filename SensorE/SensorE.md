@@ -12,6 +12,9 @@ emulator plays no sound), and gives the emulator a working clock.
 
 On a real transmitter SensorE replaces nothing.
 
+Its companion app SensorL does the same job from a recorded flight: it
+replays a transmitter log file through the same calls (section 9).
+
 Contents:
 [1 Quick start](#1-quick-start) ·
 [2 Where the config is read from](#2-where-the-config-is-read-from) ·
@@ -53,9 +56,9 @@ of `Apps/`.
    ```json
    {"configDir": "MyApp"}
    ```
-4. In the emulator, add SensorE to the model's Lua applications, **before**
-   your app, then add your app. Your app's sensor menu now lists "EGT".
-   Move P5 and the value follows.
+4. In the emulator, add SensorE and your app to the model's Lua
+   applications. The order doesn't matter (section 7). Your app's
+   sensor menu now lists "EGT". Move P5 and the value follows.
 
 The console shows what SensorE read:
 
@@ -113,10 +116,14 @@ one app can have several flights that share one sensor list.
 **When it is read.** The first `system.getSensors()` call loads the
 config and starts the simulation (`t` = 0). Later calls return the list
 without loading again, unless the folder or the text of a file has
-changed; then everything is loaded and the simulation starts again. So
-you can edit a config while the emulator runs: the change takes effect
-at the next `getSensors()` call, which for most apps means restarting
-the app.
+changed; then everything is loaded and the simulation starts again.
+
+**After editing a config.** You can edit the files while the emulator
+runs. Then reload the Lua apps: F2 on the emulator's User Applications
+screen, or Reload on its Lua console. All apps start again, your app
+calls `getSensors()` in its `init`, and SensorE reads the new files.
+There is no need to close the emulator. The same applies after
+changing `configDir` in `Apps/SensorE.jsn`.
 
 ---
 
@@ -379,8 +386,11 @@ test pausing the simulation, doesn't stop them.
 
 ## 7. What SensorE replaces
 
-In the emulator SensorE replaces these when it loads. That is why it
-must be listed before the apps that use them.
+In the emulator SensorE replaces these as its file is loaded. The
+order of the apps in the model's list doesn't matter (and the emulator
+chooses it, not you): the emulator loads every app's file before it
+calls any app's `init()`, and calls every `init()` before any
+`loop()`. So the replacements are in place before any app runs.
 
 | Call | With SensorE |
 |---|---|
@@ -576,8 +586,14 @@ section only says how SensorE fits in.
   unattended, faster than real time. SensorE runs in it as in the
   emulator, except that it leaves the clock alone: TestMitter has its
   own, which tests set.
-- **SensorL** (`SensorL/`) is the other sensor source: it replays a TX
-  log file instead of simulating. Run one or the other, not both.
+- **SensorL** (`SensorL/`) is the other sensor source, a companion app
+  to SensorE. Instead of simulating sensors it replays a JETI
+  transmitter log file: it replaces the same telemetry calls, and they
+  return the sensors and values of a recorded flight, at the speed the
+  flight was flown. Use it to run an app against a real flight, with
+  its real sensor names, dropouts and GPS noise; use SensorE when you
+  want to choose the values yourself. The log to replay is named in
+  `Apps/SensorL/SensorL.jsn`. Run one or the other, not both.
 
 **`system.SensorE`** lets a test control the simulation. UIDriver's
 script steps (`sensorPause`, `sensorStep`, `sensorTime`, `sensorField`
@@ -616,10 +632,12 @@ message.
 
 Other things that go wrong:
 
-- **The app sees no sensors, or the emulator's.** SensorE must come
-  before the app in the model's Lua applications.
-- **A new value doesn't appear.** Apps usually list sensors once, in
-  `init`. Restart the app (or the emulator).
+- **The app sees no sensors.** Is SensorE in the model's Lua
+  applications, and does the console show the `Sensor config` line for
+  the folder you expect?
+- **A new value, or an edited config, has no effect.** Apps usually
+  list sensors once, in `init`. Reload the Lua apps (section 2, "After
+  editing a config").
 - **The app stops with an error in `SensorE.lua`, at `gsub`.** A value
   entry has no `unit`. Give it `"unit": ""`.
 - **The JSON doesn't decode.** The sensor list is then empty and nothing
