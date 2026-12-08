@@ -2,8 +2,9 @@
 
 This is the how-to for the test tools in this repo. It explains how the
 pieces fit together, how to run the tests, and how to write new ones. The
-complete reference for each tool stays in the comment at the top of its
-source file; this guide links there rather than repeating it.
+complete reference for each tool is in its own document (UIDriver,
+SensorE, SensorL) or in the comment at the top of its source file
+(TestMitter); this guide links there rather than repeating it.
 
 TestMitter is a fake transmitter: a JETI firmware written in Lua that runs
 apps off the TX. In file names and code it is TestMX (`TestMX/testmx.lua`,
@@ -13,7 +14,7 @@ The reference for each tool:
 
 | Reference | Where |
 |---|---|
-| UIDriver: every script step, config.jsn, app hooks | header of [`UIDriver/UIDriver.lua`](../UIDriver/UIDriver.lua) |
+| UIDriver: every script step, config.jsn, app hooks | [`UIDriver/UIDriver.md`](../UIDriver/UIDriver.md) |
 | TestMitter: command line, module API, what is modelled | header of [`TestMX/testmx.lua`](testmx.lua) |
 | The unattended runner and its options | header of [`TestMX/testmx-uid.lua`](testmx-uid.lua) |
 | Fixtures (test data) | [`TestMX/fixtures/README.txt`](fixtures/README.txt) |
@@ -418,7 +419,7 @@ push to dev and check the run with `gh run list --branch dev` and
 ## 4. Script language: steps by task
 
 This section is a map; the full detail of every step and option is in the
-header of `UIDriver/UIDriver.lua`.
+[`UIDriver/UIDriver.md`](../UIDriver/UIDriver.md).
 
 | Task | Steps |
 |---|---|
@@ -426,12 +427,13 @@ header of `UIDriver/UIDriver.lua`.
 | Operate the form | `set`, `expect`, `expectSub`, `link`, `key`, `button`, `answer`, `close`, `restore` |
 | Telemetry windows | `telemKey`, `telemButton`, `expectTelemButton` |
 | Read the screen | `expectText`, `expectNoText`, `waitText`, `expectImage`, `expectNoImage`, `waitImage`, `dumpText` (`"win": 1`, `"region"`, `"exact"`) |
-| App internals | `expectState` (`value`, `min`/`max`, `tol`, `oneOf`, `notValue`), `remember` ... `"$name"`, `waitEvent` |
+| App internals | `expectState` (`value`, `min`/`max`, `tol`, `oneOf`, `notValue`), `remember` ... `"$name"`, `waitEvent`, `sampleState`, `setState` |
 | Announcements | `waitMessage`, `waitAudio`, `waitNumber`, `waitVibration`, `waitBeep` (`"absent": true, "for": "3s"`) |
 | Controls | `setInput`, `clearInput`, `expectControl`, `waitControl` |
 | Sensors | `setSensor` (values, `"valid": false` faults), `clearSensor`, `waitSensor`, `expectSensor` |
 | SensorE / SensorL | `sensorPause`, `sensorStep`, `sensorTime`, `waitSensorTime`, `sensorPosition`, `sensorVars`, `sensorField` |
 | CPU | `cpuStart`, `cpuCheck` |
+| Files | `expectFile` |
 | People | `confirm` (SKIP when unattended), `note` |
 | Structure | `log`, `repeat`, `"onlyIf"` on any step, `"timeout"` and `"gap"` on any step |
 

@@ -239,8 +239,8 @@ SensorL is one of the two sensor sources for this repo's automated
 tests. The guide to those is [`TestMX/README.md`](../TestMX/README.md);
 this section only says how SensorL fits in.
 
-- **UIDriver** drives an app from a JSON script (reference: the header
-  of `UIDriver/UIDriver.lua`). It can choose the log: `"sensorLog"` in
+- **UIDriver** drives an app from a JSON script (reference:
+  [`UIDriver.md`](../UIDriver/UIDriver.md)). It can choose the log: `"sensorLog"` in
   the target app's `UIDriver/config.jsn` is used instead of
   `SensorL.jsn`'s `logFile`. The other settings still come from
   `SensorL.jsn`. The console then shows `SensorL: log file from

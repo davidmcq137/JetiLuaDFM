@@ -4,6 +4,11 @@
 
    Coded by Claude Code with guidance from D. McQueeney
 
+   The full description is in UIDriver.md, next to this file: quick
+   start, the menu and files, config.jsn, every script step, the app
+   hooks (system.UIDriver), recording, results and limits. The guide to
+   the whole test system is TestMX/README.md.
+
    HOW IT WORKS (the same idea as SensorE)
    When this file's chunk loads, it replaces system.registerForm,
    system.registerTelemetry and several form.* functions in the shared
@@ -24,433 +29,12 @@
    folder and Apps/ has a symlink to it (top-level *.lua is gitignored):
      ln -s UIDriver/UIDriver.lua Apps/UIDriver.lua
      ln -s SpikeTgt/SpikeTgt.lua Apps/SpikeTgt.lua   (self-test target)
-
-   THE MENU (Applications > UIDriver): pick the App to drive (the apps
-   that registered a form or telemetry window), a Script from its
-   UIDriver folder, and the Mode (off, play or record). The choice is
-   applied when you leave the menu: a changed choice, or one whose run has
-   finished, starts a fresh run; otherwise the run carries on. Then open
-   the target's own menu as usual. The choice is saved in
-   Apps/UIDriver/selection.jsn and applied again when the apps next load.
-   SensorE picks the app's SensorE config: "default" (its own
-   Apps/<App>/SensorE, else SensorE's own Apps/SensorE/SensorE) or any app's SensorE
-   folder or variant on the card ("DFM-Rscu", "DFM-Rscu/maps"). Leaving
-   the menu writes it to the app's UIDriver/config.jsn as "sensorConfig"
-   (other settings left as they are); SensorE reads it when the apps
-   load, so restart them. "SensorE loaded" shows what SensorE is using.
-
-   FILES in each app's folder, Apps/<App>/UIDriver/:
-     *.jsn          scripts (any .jsn but config.jsn)
-     config.jsn     optional settings for this app; a script can also
-                    carry its own {"config": {...}}, which wins:
-       {"stepGap": 500,           -- pause after each step
-        "stepTimeout": "10s",     -- default per-step timeout
-                                  -- (durations: see DURATIONS below)
-        "stopOnFail": true,
-        "overlay": true,          -- step counter: true = appended to the
-                                  -- form title ("GPS Maps  [UID 12/55]"),
-                                  -- "box" = white box at the top right,
-                                  -- false = none. Unless false, a
-                                  -- full-screen telemetry window also
-                                  -- shows it in a box at the top centre
-        "recordRotary": false,    -- record KEY_UP/KEY_DOWN too (DFM-Maps'
-                                  -- map browser uses them)
-        "logAnnouncements": true, -- log the target's announcements
-        "suppressMessageBox": false,  -- true: log the target's message
-                                  -- boxes but don't show them
-        "maxMessage": 26,         -- a target messageBox longer than this
-                                  -- gets a WARN (once per text): the box
-                                  -- is one centred line, clipped at both
-                                  -- ends; ~26 characters fit a DS-24,
-                                  -- ~42 a DS-24 II. 0 = no check
-        "messageTooLong": "warn", -- or "fail": a FAIL charged to the
-                                  -- running step, like a failed check
-        "recordAnnouncements": false, -- record mode: add a wait step for
-                                  -- each announcement
-        "logControls": true,      -- log the target's setControl changes
-        "logEvents": false,       -- log every uid.event
-        "sensorConfig": "DFM-Rscu",  -- optional: the SensorE config
-                                  -- to use. Without it, the app's own
-                                  -- Apps/<App>/SensorE (if it has a
-                                  -- config), else SensorE's own
-                                  -- Apps/SensorE/SensorE. "DFM-Rscu" =
-                                  -- Apps/DFM-Rscu/SensorE, "DFM-Rscu/maps"
-                                  -- its maps variant, or any path from
-                                  -- the emulator root ("Apps/..."). SensorE
-                                  -- reads it when the apps load, so after
-                                  -- changing it restart the apps
-        "sensorLog": "Log/20190926/16-56-45.log"}  -- optional: the log
-                                  -- SensorL replays instead of SensorL.jsn's
-                                  -- (read once too)
-     result.log     the run's results (also echoed to the console as [UID])
-     result.prev.log  the run before, kept when a new run starts (unless
-                    that one did next to nothing: under 5 steps, no FAIL,
-                    no summary, as when the apps reload and restart it)
-     rec-<date>-<time>.jsn   a recording; it's a playable script, so
-                    rename it to keep it (rec-*.jsn is gitignored)
-   Apps/UIDriver/result.log gets the log lines while no app is chosen.
-
-   SCRIPT: {"steps": [ ... ]}, each step one object
-     {"waitForm": true}           wait until a human opens the target form
-                                  (no timeout unless "timeout" is given)
-     {"waitSub": 7}               wait until subform 7 is showing
-     {"waitClosed": true}         wait until the form has closed
-                                  (the way to have the tester close it)
-                                  A run STOPS if the tester leaves the
-                                  menu (presses ESC/KEY_5 in it, or the
-                                  form closes and no form.close() asked
-                                  for it, as when going to a full-screen
-                                  telemetry window) unless a waitClosed,
-                                  note or waitForm step is waiting.
-                                  Leaving resets the app's menu (Maps
-                                  goes back to subform 1 on ESC in the
-                                  browser, without closing), so the
-                                  steps after it would run against the
-                                  wrong screen: during a script's menu
-                                  part, stay in the menu
-     {"wait": 1000}               pause: 1000 ms, or "2s", "1:30", ...
-                                  (any length: the step timeout doesn't apply)
-     {"set": "Race time (mins)", "value": 30}     intbox (raw integer)
-     {"set": "Select Field to Browse", "value": "BDS"}  selectbox by text
-     {"set": "Select Field to Browse", "value": 2}      ... or by index
-                                  (text must match an item exactly; if it
-                                  matches none the log lists the items, if
-                                  it matches several it FAILs: use the index)
-     {"set": "Panel", "value": "X", "noReadback": true}  the app may
-                                  refuse X and put the old value back: PASS
-                                  unless the callback errors; check with
-                                  expect after a waitSub
-     {"set": "Enable Triangle Racecourse", "value": true}   checkbox
-     {"set": "Name", "value": "abc"}              textbox
-     {"set": "Start Switch", "value": "SA"}       inputbox: a control
-     {"set": "Start Switch", "value": {"switch": "SC", "mode": "S",
-                                       "activeOn": -1}}  with mode and
-                                  activeOn (createSwitch's modifiers:
-                                  S P I C E); defaults: P1..P10 in a
-                                  proportional inputbox "P", else "S",
-                                  activeOn 1. false unassigns it. expect
-                                  takes the same values (mode and
-                                  activeOn are checked only if given).
-                                  setInput on that control then makes
-                                  getInputsVal return the switch's result
-                                  (getSwitchInfo's .value too)
-     {"restore": true}            put this subform's widgets back to the
-                                  values they had when the driver first
-                                  saw them (through the target's callbacks,
-                                  so apps that pSave settings save them
-                                  again); or {"restore": "label"}
-     {"link": "Map Browser >>"}   click a link (follow with waitSub)
-     {"key": "KEY_2"}             press and release a key in the form;
-                                  KEY_5/KEY_ESC close the form unless the
-                                  target calls form.preventDefault, as
-                                  the firmware does
-     {"button": "Show"}           press the F key whose label is "Show"
-     {"focus": 3}                 move the focus to form row 3 (row 1 is
-                                  the first form.addRow, label-only rows
-                                  count), with form.setFocusedRow, for
-                                  keys that act on form.getFocusedRow
-                                  (DFM-InsP's panel list). Set it right
-                                  before the key: a reinit may move it
-     {"telemKey": "KEY_3", "win": 1}   key into target telemetry window
-                                  1 (only while that window is showing)
-     {"telemButton": "NoFly", "win": 1}   press a telemetry user button
-                                  by its label (setTelemetryButton, DS-24 II);
-                                  FAILs if the button is hidden. Works
-                                  whether or not the user buttons are
-                                  showing (ESC); the key goes straight to
-                                  the app
-     {"expectTelemButton": "NFAnn", "win": 1, "state": 2}   check a button:
-                                  state 0 disabled, 1 enabled, 2 highlighted,
-                                  3+ hidden (or "disabled"/"enabled"/
-                                  "highlighted"/"hidden"); "text" checks a
-                                  label instead, using a number 1-5 for the
-                                  button. Record mode records telemetry
-                                  presses as telemButton by label
-     {"answer": true}             answer the next form.question (yes/no)
-     {"expect": "Race time (mins)", "value": 30}  check a widget's value
-     {"expect": "#1", "contains": "Cap 500"}  check a widget's label text
-     {"expectSub": 10}            check which subform is showing
-     {"close": true}              form.close(), then wait for it to close
-     {"log": "text"}              write a line to the log
-     {"expectState": "browse.Idx", "value": 2}   check app internals
-                                  (see APP HOOKS); "min"/"max" for a
-                                  range, "tol" for float tolerance,
-                                  "oneOf": [a, b] for any of several, or no
-                                  value at all to just log it
-     "onlyIf": {"state": "maps.imageWidth", "value": 458}   on any step:
-                                  run it only when that app state matches
-                                  ("value" or "oneOf"); otherwise it's
-                                  logged as SKIP with the reason. For
-                                  checks that only apply to some TXs or
-                                  map sizes
-     {"sampleState": "rscu.steer", "for": "20s", "as": "st"}  read a
-                                  number every loop for that long and log
-                                  n, min, max, spread (max - min), the
-                                  number of changes and the biggest jump
-                                  between two reads; "angle": true takes
-                                  differences mod 360. Optional checks
-                                  "maxSpread" and "maxJump". With "as",
-                                  remembers $st_spread, $st_jump,
-                                  $st_changes, $st_min, $st_max, $st_mean.
-                                  "trace": 500 logs "TRACE name t value"
-                                  every 500 ms
-     {"setState": "rscuHdg.mode", "value": 2}  write into a table the app
-                                  exposes (the getter must return the live
-                                  table): for test-only knobs
-     {"remember": "checkBox.noflyEnabled", "as": "nf"}   save a value;
-                                  later {"expectState": "...", "value": "$nf"}
-                                  checks it's back, or "notValue": "$nf"
-                                  checks it changed
-     {"waitEvent": "imageLoaded"} wait for the app to report an event
-                                  caused by the last action step (set,
-                                  link, key, button, telemKey,
-                                  telemButton, close): it counts events
-                                  since that action started, however many
-                                  waits come between. "value" to match its
-                                  value, "anyTime": true to accept an
-                                  earlier one. Each event satisfies only
-                                  one waitEvent
-     {"confirm": "Did the map zoom in?"}   ask the tester yes/no with
-                                  form.question; yes = PASS, no = FAIL.
-                                  In an unattended run (TestMitter sets
-                                  "unattended": true in selection.jsn) it's
-                                  logged as SKIP and counted as skipped.
-                                  The text is wrapped onto the question's
-                                  two normal-size lines ("confirmWidth" in
-                                  config.jsn, default 30 chars each, so
-                                  keep it under ~60); the large bold line
-                                  shows "title" (default "Check (Yes = OK)").
-                                  While the target form is open there's no
-                                  pop-up: the text shows in a box at the
-                                  bottom of the form ("bannerTop": true for
-                                  the top) and the tester answers F1 = Yes,
-                                  F2 = No. Meanwhile every key is kept from
-                                  the target and can't close the form. With
-                                  no form open, the box counts down for
-                                  "look" (config "confirmLook", default
-                                  "5s") before the form.question pop-up
-     {"note": "Press ESC, then F1", "ms": 20000}   show instructions in
-                                  the box on the target's form or telemetry
-                                  window for ms (default 10000)
-     {"waitTelem": 1}             wait until target telemetry window 1 is
-                                  showing (no timeout unless "timeout")
-     {"restartApp": "DFM-Dial"}   restart an app as the TX does when you
-                                  change model and back: destroy (where
-                                  apps save), then load and init again;
-                                  files and pSave values stay. TestMitter
-                                  only; SKIP on the emulator and the TX.
-                                  "model": "B" changes the model between
-                                  destroy and init (getProperty("Model"))
-     {"openForm": "DFM-Batt"}     open the app's menu form (or a form by
-                                  label) as the pilot would; follow it with
-                                  waitForm. TestMitter only; SKIP elsewhere
-     {"expectFile": "Apps/DFM-Dial/DD_TestModel.jsn",
-      "contains": "[null"}        PASS if the file contains the text
-                                  ("absent": true for must NOT contain;
-                                  no "contains" = the file must exist;
-                                  "absent" alone = it must not).
-                                  "path": "Array.2.1.cyc", "value": 9
-                                  checks one value of a JSON file
-                                  (numbers index arrays); "count": 2
-                                  instead of "value" checks a table's
-                                  length
-                                  Plain text, not a pattern. The path is
-                                  tried as given, then with a leading "/"
-     {"cpuStart": true}           start tracking the target's peak CPU
-     {"cpuCheck": 80}             stop tracking; FAIL if the peak was over
-                                  80%. {"cpuCheck": true} only reports it
-       system.getCPU() resets before every Lua call the firmware makes,
-       so it's read inside the target's callbacks: after each form or
-       telemetry print, and around each key (injected keys run inside a
-       print, so the key's own cost is the difference). The target's
-       loop() and init() can't be measured. On the DS-24 II emulator the
-       numbers aren't real runtime; only the TX tells you for sure.
-     {"repeat": 5, "steps": [ ... ]}   repeat a block
-
-   ANNOUNCEMENTS: the target's calls to system.messageBox, playFile,
-   playNumber, vibration and playBeep are logged ("announce audio: ...")
-   and passed on, to SensorE's versions if it has replaced them. Calls
-   from other apps are ignored. Like waitEvent, the waits count what
-   happened since the last action step started (or "anyTime": true),
-   each announcement satisfies one wait, and they PASS when it comes:
-     {"waitMessage": "Restart app"}   messageBox text contains this
-     {"waitAudio": "nofly"}       playFile name contains this
-     {"waitNumber": 3}            playNumber value (within "tol", default
-                                  0.001); true for any; "min"/"max" for a
-                                  range; "unit"/"label" too
-     {"waitVibration": "left"}    "left", "right" or true; "profile": 3
-     {"waitBeep": true}           playBeep (or a string the text contains)
-   Add "absent": true and "for": "3s" to require that none comes for
-   that long (a match is a FAIL). Text matches ignore case. A timeout
-   lists what the app did announce. If SensorE loads after UIDriver,
-   announcements made before the driver's first loop() can be missed.
-
-   INPUTS, SENSORS AND CONTROLS
-     {"setInput": "P6", "value": 0.5}   getInputs("P6") returns 0.5, for
-                                  the target AND SensorE (so a script can
-                                  move SensorE's sliders and "fly");
-                                  "for": "target" to leave SensorE alone.
-                                  getInputsVal(item) is scripted by the
-                                  control the item reads (getSwitchInfo
-                                  label), and returns the value as given
-                                  (the item's inversion/activeOn aren't
-                                  applied)
-     {"clearInput": "P6"}         back to the real control (true: all)
-     {"setSensor": "Altitude", "value": 120}   the target's
-                                  getSensorByID/getSensorValueByID of that
-                                  sensor return 120 ("sensorName" to pick
-                                  one, or "id" and "param"; "$name" works)
-     {"setSensor": "Latitude", "valid": false}  a sensor fault; while the
-                                  lat or lon sensor is faulted, the
-                                  target's gps.getPosition returns nil
-     {"clearSensor": "Altitude"}  back to normal (true: all)
-     {"waitSensor": "Speed", "sensorName": "MGPS", "min": 15}  wait
-                                  until the sensor reads >= 15 (as the
-                                  target reads it, overrides included;
-                                  invalid counts as not yet). "max" for
-                                  <=, or "value" with "tol" (default 0.01);
-                                  "sensorName" is needed when several
-                                  sensors share the label; "as": "name"
-                                  keeps the value for "$name".
-                                  Works with SensorE, SensorL or real
-                                  sensors. Set "timeout" for long waits
-     {"expectSensor": "Fuel remaining", "max": 50}  the same, checked once
-     {"expectControl": 1, "value": 0.5}  what the target last passed to
-                                  setControl (number or registered label;
-                                  "tol", default 0.01; or "min" (>=)
-                                  and/or "max" (<=)). None of them: just
-                                  log it
-     {"waitControl": "Flaps", "value": 1}  wait until it is
-   Any setControl value outside -1..1 from the target (setControl's range)
-   is a FAIL, charged to the step that was running, once per control.
-   setInput/setSensor count as actions for the waits. Overrides stay
-   until cleared. The wrappers are re-applied from loop() if SensorE
-   replaces the functions after UIDriver loads.
-
-   NUMBERS: expectState, waitSensor/expectSensor, waitControl/
-   expectControl and waitNumber all take "value" (+ "tol"), "min" (>=)
-   and "max" (<=); give both for a range. "$name" works in each.
-
-   SENSORE / SENSORL: control the sensor emulator through system.SensorE
-   (simulated flight) or system.SensorL (log replay); only one may run.
-   Their state is exposed as "sensorE" / "sensorL": expectState
-   "sensorE.t", "sensorE.x", "sensorL.t", "sensorL.done", ... and a FAIL
-   line ends with the emulator's t (and SensorE's x, y). sensorPause,
-   sensorTime and waitSensorTime work with either; for SensorL t is
-   seconds of log time after the first data line, and sensorTime waits
-   until SensorL has got there (forward or back). The other sensor*
-   steps need SensorE.
-     {"sensorPause": true}        freeze time and the GPS simulator
-                                  (false resumes)
-     {"sensorStep": 10}           while paused: run 10 simulator steps of
-                                  200 ms each, and wait until they've run
-                                  (SensorE steps when the target reads
-                                  its GPS sensors)
-     {"sensorTime": 30}           set SensorE's t (seconds)
-     {"waitSensorTime": 40}       wait until t reaches 40 (set
-                                  "timeout" if that's far off)
-     {"sensorPosition": [120, -40]}  hold the GPS output at x, y from
-                                  SensorE's origin, in its xString frame
-                                  (false releases)
-     {"sensorPosition": {"lat": "41.340050", "lon": "-74.430933",
-                         "north": -3, "east": 5}}  hold it at a lat/lon,
-                                  optionally offset in metres. Write
-                                  lat/lon as strings: json numbers are
-                                  float32 (about 0.5 m off). "$name"
-                                  works; sensorE.latStr/lonStr give the
-                                  current position as strings, and
-                                  sensorE.x/y the matching x, y
-     {"sensorVars": {"xp": 0, "yp": -100, "heading": 90}}  set the
-                                  simulator's xp, yp, heading, zp, pitch
-     {"sensorField": "DCRC Walt Good Field"}  GPS origin field (or index)
-   SensorE loads its config when the apps load (the first getSensors
-   call; later ones only if the folder or its files have changed):
-   config.jsn's "sensorConfig", else the app's own Apps/<App>/SensorE,
-   else SensorE's own Apps/SensorE/SensorE
-   (see config.jsn under FILES). setTime and setField need it loaded.
-
-   TEXT ON SCREEN: what the target draws with lcd.drawText and
-   lcd.drawNumber. Steps look at the next frame of the form, or of a
-   telemetry window with "win": 2 ("win": "form" for the form; default
-   the form if it's open, else telemetry window 1). Text matches ignore
-   case and match part of the text ("exact": true for all of it);
-   "region": [x, y, w, h] limits it to text drawn starting in that box.
-   x,y are what the app passed, fractions and all (centred text often
-   lands on .5; the firmware floors it to a pixel). Leave a few pixels
-   of margin round a region: text within a pixel of an edge can fall
-   either side, and fonts differ a little between radios.
-     {"expectText": "Loading"}    PASS if on the next frame, else FAIL
-                                  (the log lists what is on screen)
-     {"expectNoText": "Error"}    the reverse
-     {"waitText": "Lap 2"}        PASS when a frame shows it; timeout FAIL
-     {"dumpText": true}           log every text of the next frame with
-                                  its x,y; handy for writing scripts
-   The text can be "$name", a value saved by a remember step.
-     {"expectImage": "BDS458/17.png"}   images drawn with lcd.drawImage,
-     {"expectNoImage": "red_circle"}    named by the file lcd.loadImage
-     {"waitImage": "16.5.png"}          loaded them from; same options.
-                                  lcd.createImage ones are named
-                                  "created 480x320". dumpText lists the
-                                  images too. A failed load by the target
-                                  is logged as a WARN
-   The recording versions of drawText/drawNumber/drawImage are swapped in only
-   around the target's print callback while a text step is waiting, so
-   other apps' text isn't seen and the target pays nothing otherwise.
-   An app that keeps its own copy (local drawText = lcd.drawText) can't
-   be seen.
-
-   Widgets are found by the label in their row (form.addLabel), or by
-   the text of a link. Add "nth": 2 for the second widget with the same
-   label, or use "#12" for component index 12. Any step can carry
-   "timeout". If a label isn't found, the log lists the labels that
-   are on the form. Any step can also carry "gap", the pause after it
-   in place of config "stepGap" (e.g. "gap": 100 for quick key presses).
-
-   DURATIONS ("timeout", "for", "look", "wait", "gap", and config "stepGap",
-   "stepTimeout", "confirmLook"): a number is ms; a string carries its
-   unit: "500ms", "90s", "7m", "1m30s", "1h", or minutes:seconds
-   "2:55", "4:34.6" (and "1:02:03" for h:mm:ss). The old keys
-   timeoutMs, forMs, lookMs, stepGapMs, stepTimeoutMs and confirmLookMs
-   still work and take ms. A misspelt timeout key (timeoutMS,
-   timeOut, ...) gets a WARN.
-
-   APP HOOKS: let the app under test show its internals
-   UIDriver publishes system.UIDriver when its chunk loads, in every
-   mode including "off". On the TX, or without UIDriver, it's nil, so
-   guarded calls cost one nil test and their arguments aren't built:
-
-     local uid = system.UIDriver          -- read it in init()
-     if uid then uid.expose("browse", function() return browse end) end
-     if uid then uid.check(browse.Idx >= 1, "browse.Idx in range") end
-     if uid then uid.event("imageLoaded", currentImage) end
-
-     expose(name, getter)  scripts read getter().a.b via expectState
-                           "name.a.b"; the getter runs only when asked
-     check(cond, msg)      a false cond is a FAIL charged to the step
-                           that was running, logged with a traceback.
-                           Each message is logged once (repeats are
-                           counted). With no script playing, it also
-                           pops up a system.messageBox
-     event(name, value)    for waitEvent; "logEvents": true in
-                           config.jsn logs every event
-   Keep checks free of side effects (they don't run on the TX) and out
-   of tight drawing loops (they count toward the app's CPU).
-
-   LIMITS
-   - Nobody can open the target form from Lua (registering with parent 0
-     at init didn't work), so a human opens it once; begin with waitForm.
-   - Script steps feed values through each widget's change callback, the
-     way the firmware reports a human edit. They don't turn the rotary
-     knob or move the focus, so the firmware's own editing isn't tested.
-   - The emulator's form.setValue on an intbox calls its callback when
-     the value changes; selectbox and checkbox don't. UIDriver calls the
-     callback itself only if setValue didn't, so it never runs twice.
-   - An inputbox "set" passes the target's callback a SwitchItem made
-     with system.createSwitch (firmware 5.01), as the firmware does after
-     a human assigns a control; it doesn't use the firmware's dialog.
 --]]
 
 local appName = "UIDriver"
+-- on the date scheme of the other apps: major.minor.MMDDx, a new letter
+-- for every push that changes this file
+local appVersion = "0.2.1208a"
 
 -- Emulator only. On a transmitter UIDriver would wrap every app's
 -- functions and could feed a chosen app fake controls and sensors,
@@ -464,12 +48,13 @@ do
 		 print("UIDriver: runs only in the emulator; doing nothing on " .. tostring(dev))
 		 system.messageBox("UIDriver runs only in the emulator", 5)
 	      end,
-	      loop = nil, author = "DFM", version = "0.2", name = appName}
+	      loop = nil, author = "DFM", version = appVersion, name = appName}
    end
 end
 
 local HOME = "Apps/UIDriver/"
-local SELFILE = HOME .. "selection.jsn"
+-- (the selection file is HOME .. "selection.jsn": no local for it, this
+-- chunk is at Lua's limit of 200 locals)
 
 -- apps never offered or wrapped: the driver and the sensor emulators
 local SKIP = {UIDriver = true, SensorE = true, SensorL = true}
@@ -2886,6 +2471,18 @@ local function sensorCheck(s, field, waiting)
       if waiting then return nil end
       return false, name .. ": no reading"
    end
+   -- the wrapper applies setSensor overrides only to the target's own
+   -- reads; this step may be running from UIDriver's loop() (no form
+   -- open), so apply them here too. Before 0.2.1208a the step then saw
+   -- the sensor's real value, not what the target reads
+   local ov = sensorOv[f.key]
+   if ov then
+      local c = {}
+      for k, v in pairs(r) do c[k] = v end
+      if ov.value ~= nil then c.value = ov.value end
+      if ov.valid ~= nil then c.valid = ov.valid end
+      r = c
+   end
    if not r.valid then
       if waiting then s._last = name .. " invalid"; return nil end
       return false, name .. " is invalid"
@@ -3452,7 +3049,7 @@ end
 
 -- the menu's choice: {app, script, mode}, saved for the next start
 local function loadSelection()
-   local txt = io.readall(SELFILE)
+   local txt = io.readall(HOME .. "selection.jsn")
    local c = txt and json.decode(txt)
    if type(c) ~= "table" then return end
    cfg.target = type(c.app) == "string" and c.app or ""
@@ -3464,7 +3061,7 @@ local function loadSelection()
 end
 
 local function saveSelection()
-   local f = io.open(SELFILE, "w")
+   local f = io.open(HOME .. "selection.jsn", "w")
    if f then
       io.write(f, json.encode({app = cfg.target, script = cfg.script, mode = cfg.mode}))
       io.close(f)
@@ -3631,7 +3228,7 @@ local function activate()
       log(appName .. " off" .. (id ~= "" and (" (app " .. id .. ")") or ""))
       return
    end
-   log(appName .. " mode=" .. cfg.mode .. " target=" .. id ..
+   log(appName .. " " .. appVersion .. " mode=" .. cfg.mode .. " target=" .. id ..
        (cfg.mode == "play" and (" script=" .. cfg.script) or ""))
    loadAppConfig()
    if cfg.mode == "play" then loadScript() end
@@ -3778,7 +3375,7 @@ local function menuInit()
    menu.scripts = scriptsOf(menu.app)
    if not indexOf(menu.scripts, menu.script) then menu.script = menu.scripts[1] or "" end
 
-   form.setTitle("UIDriver")
+   form.setTitle("UIDriver " .. appVersion)
    form.addRow(2)
    form.addLabel({label = "App", width = 80})
    if #menu.apps > 0 then
@@ -3883,4 +3480,4 @@ local function loop()
    runSteps("loop")
 end
 
-return {init = init, loop = loop, author = "DFM", version = "0.2", name = appName}
+return {init = init, loop = loop, author = "DFM", version = appVersion, name = appName}

@@ -576,7 +576,7 @@ guide to those is [`TestMX/README.md`](../TestMX/README.md); this
 section only says how SensorE fits in.
 
 - **UIDriver** is an app that drives another app from a JSON script
-  (reference: the header of `UIDriver/UIDriver.lua`). It chooses
+  (reference: [`UIDriver.md`](../UIDriver/UIDriver.md)). It chooses
   SensorE's config: `"sensorConfig"` in the target app's
   `UIDriver/config.jsn` if set (same forms as `configDir`), else
   `Apps/<App>/SensorE` if that has a config, else SensorE's sample. So
