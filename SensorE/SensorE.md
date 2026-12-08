@@ -12,7 +12,7 @@ emulator plays no sound), and gives the emulator a working clock.
 
 On a real transmitter SensorE replaces nothing.
 
-Its companion app SensorL does the same job from a recorded flight: it
+Its companion app [SensorL](../SensorL/SensorL.md) does the same job from a recorded flight: it
 replays a transmitter log file through the same calls (section 9).
 
 Contents:
@@ -586,7 +586,7 @@ section only says how SensorE fits in.
   unattended, faster than real time. SensorE runs in it as in the
   emulator, except that it leaves the clock alone: TestMitter has its
   own, which tests set.
-- **SensorL** (`SensorL/`) is the other sensor source, a companion app
+- **[SensorL](../SensorL/SensorL.md)** is the other sensor source, a companion app
   to SensorE. Instead of simulating sensors it replays a JETI
   transmitter log file: it replaces the same telemetry calls, and they
   return the sensors and values of a recorded flight, at the speed the

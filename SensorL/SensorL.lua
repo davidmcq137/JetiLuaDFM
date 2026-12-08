@@ -2,93 +2,26 @@
 
 SensorL.lua
 
-Read a Jeti log file and replay selected sensor data via sensor
-emulation in software.
+Replays a JETI transmitter log file as telemetry in the JETI Studio
+DC/DS emulator: the telemetry calls return the sensors and values of
+the logged flight, at the speed it was flown, for every app running
+with it. The full description is in SensorL.md, next to this file:
+quick start, the settings file (Apps/SensorL/SensorL.jsn), how the
+replay behaves, the test API (system.SensorL) and ideas not yet built.
 
-This is a lua app, usable only on the Jeti DC/DS-24 emulator, which
-creates a replacement for all the system telemetry routines that
-return sensor readings from a log file. This applies to all other lua
-apps running with it. It replays the log file at "real" speed .. the
-same time scale as the recorded logfile.
-
-System routines replaced are:
+Routines replaced (emulator and TestMitter only; nothing on a TX):
 
       system.getSensors()
       system.getSensorByID()
       system.getSensorValueByID()
       system.getTxTelemetry()
-      gps.getPosition(), and playFile, playNumber, vibration and
-      messageBox (which print to the console)
+      gps.getPosition()
+      system.playFile(), playNumber(), vibration() and messageBox()
+      (which print to the console)
 
 The log is read in 8 KB chunks as the playback clock reaches each line.
 Every 10 s of log time a snapshot of all sensor values is kept, so
 going back (or forward to a part already read) is quick.
-
-Test driver API: system.SensorL (getState, pause, setTime), the same
-names as SensorE's; see "system.SensorL" below. UIDriver's
-sensorPause, sensorTime and waitSensorTime steps use it, and a target
-app's Apps/<App>/UIDriver/config.jsn "sensorLog" picks the log.
-
-Note as of 10/8/2021 .. no need for prior gymnastics on spreading out
-the init over the first calls to the app's loop() .. just the call to
-getSensors() is fine .. all processing for the log header reading is
-all handled inside the emulator's init code. This is possible because
-Jeti gave us a new API to turn off the "kill" for too much CPU that
-was happening sometimes on large log headers. Since this is only
-intended for the emulator, no issue turning that feature off during
-log file header reading.
-
-Since this sensor emulator is meant to be used only on the DC/DS-24
-emulator, all the config information is in the configuration json file
-Apps/SensorL/SensorL.jsn where it is assumed it is easy to edit/change
-the file. A sample SensorL.jsn is included below. Place in SensorL.jsn
-the file the name of the log file to process and the names of the
-telemetry log variables you want to make available (formatted as shown
-with sensor name and label and spaces replaced by underscores).
-
-Note that in some setups there can be duplicate names on telem sensor
-texts (IDs are still unique of course) and in these cases we will
-disambiguate the names with (1) (2) etc and if we want to use those
-telem signals, they would have to be referred to by those names in the
-jsn file.
-
-Todo/ideas:
-
-1) Consider a "speed up" option to playback at faster than real
-time. Quick experiment shows that if we run as fast as we can we go
-about 3x speed .. so that's the limit. So maybe it's just realtime or
-max speed .. 1x or 3x. In the experiment, we missed all the telem
-signals since we did not speed up the 200 ms sampling time of the main
-app's telemetry read .. so maybe this is not so useful... Update: we
-can zoom ahead a lot faster than that .. I figured that out when
-implementing fast forward, so it should be possible to put a fast
-forward feature in. Perhaps since this is meant only for the emulator,
-we can use the controls (e.g. P1 or P3) or the <<left and >> right
-buttons .. e.g.  <<left is a fast rewind (would require marking file
-position and re-positioning file like we are already doing on log
-header reading .. perhaps every second save the file pointer and jump
-back n seconds?) >>right is fast foward, and enter is pause? hmm
-.. that sounds like fun. Could even do multiple >> or << pushes to
-speed up 3x 10x 30x etc.
-
-2) perhaps if we want to also playback switch actuation (or maybe even
-control actuation?) we can create in the app to be tested a log entry
-for each desired control, then identify those switches/controls in the
-SensorL.jsn file as controls so we can watch them, and actuate them
-during playback.
-
-3) we should check for the signal loss (device code all 0s) and
-perhaps print warning
-
-4) maybe there is a way to do a user menu vs. a json file for setup to
-make it easier for non-experts to use .. put in a menu, select a log
-file, write out a new json file, prompt user to "reload lua" should be
-good...
-
-5) Most log files have a long period of inactivity with engine startup
-etc .. would be good to "zoom ahead" to the actual flight portion
-DONE: see fastForward
-
 
 ----------------------------------------------------------------------------
 
@@ -448,6 +381,7 @@ local function applyCols(cols, quiet, t)
 	 ls.valGPS = v
 	 ls.decimals = tonumber(cols[i+2])
 	 ls.type = tonumber(cols[i+1])
+	 if not ls.listType then ls.listType = ls.type end
 	 if not ls.max or v > ls.max then ls.max = v end
 	 if not ls.min or v < ls.min then ls.min = v end
       end
@@ -577,6 +511,49 @@ end
 
 ------------------------------------------------------------
 
+-- The log's header has no sensor types; each data line has them. So that
+-- getSensors can give real types (9 for GPS coordinates, 5 for times and
+-- dates) from the start, read ahead through the first data lines, noting
+-- each value's type as listType, then go back to the first data line.
+-- Stops when every value has a type or after LOOK_MS of log time. A value
+-- first logged later gets its listType when the replay reaches it; one
+-- never logged stays type 1. Called with the file at dataStart.
+-- (Coded by Claude Code with guidance from D. McQueeney, 2026-12-08)
+local LOOK_MS = 60000
+
+local function lookAhead()
+   local need, got = 0, 0
+   for _ in pairs(logSensorByID) do need = need + 1 end
+   local buf = ""
+   while got < need do
+      local more = io.read(fd, CHUNK)
+      if not more or more == "" then break end
+      buf = buf .. more
+      local pos = 1
+      while got < need do
+	 local e = string.find(buf, "\n", pos, true)
+	 if not e then break end
+	 local cols = split(string.sub(buf, pos, e - 1), ";")
+	 pos = e + 1
+	 local t = tonumber(cols[1])
+	 if t and t - logTime0 > LOOK_MS then need = got; break end
+	 local dev = cols[2] and #cols[2] == 10 and tonumber(cols[2]) and toID(cols[2])
+	 if dev and dev ~= 0 then
+	    for i = 3, #cols - 3, 4 do
+	       local prm, typ = tonumber(cols[i]), tonumber(cols[i+1])
+	       local ls = prm and logSensorByID[sensorFullID(dev, prm)]
+	       if ls and typ and not ls.listType then
+		  ls.listType = typ
+		  got = got + 1
+	       end
+	    end
+	 end
+      end
+      buf = string.sub(buf, pos)
+   end
+   io.seek(fd, dataStart)
+end
+
 local initTried = false
 
 local function emulator_init()
@@ -624,6 +601,7 @@ local function emulator_init()
    repeat
       --print("tick")
    until rlb == true
+   if dataStart then lookAhead() end
    rd.bufOff = dataStart or 0
    wallBase = system.getTimeCounter()
 
@@ -750,9 +728,10 @@ function emulator_getSensors()
       -- sensorType table above
       --print("v, sensorType[v]", v, sensorType[v])
 
-      -- changed .. for now set type to 1, correct later when we know it
       
-      local styp = 1 --sensorType[v] or 1 -- type 9 for gps, 5 for date/time, 1 for general
+      -- the type from the log's data lines (see lookAhead); 1 for a value
+      -- not logged yet, and for the sensor's own (param 0) entry
+      local styp = type(vv) == "table" and vv.listType or 1
       if type(vv) ~= "table"  then
 	 print("SensorL: sensor not found in log header: "..v)
 	 ll=nil
@@ -760,7 +739,7 @@ function emulator_getSensors()
 	 if vv.sensorName ~= ll  then
 	    table.insert(sensorTbl,
 			 {id=tonumber(vv.id),param=0,sensorName="",
-			  label=vv.sensorName,type=styp, unit=vv.unit})
+			  label=vv.sensorName,type=1, unit=vv.unit})
 	 end
 	 table.insert(sensorTbl,
 		      {id=tonumber(vv.id),param=tonumber(vv.param),
@@ -874,7 +853,7 @@ function emulator_getSensorByID(ID, Param)
 	 -- yet, so dropouts aren't replayed
 	 returnTbl.valid = logSensorByID[sf].value ~= nil
 	 -- be defensive ..even if valid=false, set  values that won't cause error
-	 returnTbl.type       = logSensorByID[sf].type or 1
+	 returnTbl.type       = logSensorByID[sf].type or logSensorByID[sf].listType or 1
 	 returnTbl.decimals   = tonumber(logSensorByID[sf].decimals or 0)
 	 returnTbl.value      = tonumber(logSensorByID[sf].value or 0)
 	 if returnTbl.type == 9 then
@@ -1285,57 +1264,4 @@ end
 
 return {init=init, loop=loop, author=appAuthor, version=appVersion, name=appName}
 
---[[
-
-The configuration file SensorL.jsn
-----------------------------------
-
-Note: if the key "selectedSensors" and its associated table of values
-is not present, then SensorL will read/use ALL telemetry channels. If there
-is a very large number of sensors and you only want to use some, the
-subset to be used can be described as shown below.
-
-Note: If you choose to use selectedSensors, separate sensor name
-(e.g. MGPS) and label (e.g. Latitude) with underscore. Also replace
-any spaces in labels with underscores.
-
-Note: SensorL's telemetry window shows up to 8 sensors: those the apps
-read (marked *), then any listed in "showSensors" (same names as
-selectedSensors, in the order wanted), then ones whose value changed
-recently in the log (not receivers or times).
-
-Note: if you want the log file to zoom ahead to when the interesting
-part of the flight happens, specify a time in seconds to "fastForward"
-and it will fast forward thru that many seconds before it starts
-normal playback (0 = off). While it fast-forwards, sensors read as
-absent and the log's messages aren't shown; the console then says how
-long it took.
-
----- Sample file Apps/SensorL/SensorL.jsn  ------
-{
-"logFile":"Log/20190926/16-56-45.log",
-"fastForward": 0,
-"showSensors": ["MGPS_Speed", "CTU_EGT"],
-"selectedSensors":
-   {
-   "MGPS_Latitude":      true,
-   "MGPS_Longitude":     true,
-   "MGPS_AltRelat.":     true,
-   "CTU_Altitude":       true,
-   "CTU_G_Force":        true,
-   "CTU_Fuel_remaining": true,
-   "MSPEED_Velocity":    true,
-   "MGPS_Speed":         true,
-   "MGPS_TimeStamp":     true,   
-   "MGPS_Date":          true
-   }
-}
-
----- Minimal file ------------------------------
-
-{
-"logFile":"Log/20190926/16-56-45.log",
-}
-
--------------------------------------------------
---]]
+-- The settings file Apps/SensorL/SensorL.jsn is described in SensorL.md
