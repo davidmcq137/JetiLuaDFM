@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Variable-rate count-down timers: they run at full speed at full throttle and slow down as the stick comes back"},
     "name":{
 	"en":"DFM-TimV"
     }

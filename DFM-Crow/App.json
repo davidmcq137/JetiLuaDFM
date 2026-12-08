@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Builds a mixing curve that corrects pitch trim over the range of crow braking"},
     "name":{
         "en":"DFM-Crow"
     }

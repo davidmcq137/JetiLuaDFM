@@ -19,6 +19,7 @@
     ],
     "id":0,
     "repo":"DFM",
+    "summary":{"en":"Flies a glider along a saved path. Experimental; it grew out of DFM-Rscu"},
     "name":{
         "en":"DFM-Path"
     }

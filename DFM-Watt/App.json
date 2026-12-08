@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Computes and announces the power drawn by an electric motor"},
     "name":{
 	"en":"DFM-Watt"
     }

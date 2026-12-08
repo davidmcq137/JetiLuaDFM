@@ -19,6 +19,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"JETI's V-Sensor app with extended functions: any number of named variables made from telemetry"},
     "name":{
 	"en":"V-SensXF"
     }

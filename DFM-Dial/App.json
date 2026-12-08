@@ -19,6 +19,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Configurable dials, bar graphs and charts for telemetry values"},
     "name":{
 	"en":"DFM-Dial"
     }

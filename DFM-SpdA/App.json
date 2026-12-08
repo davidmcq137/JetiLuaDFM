@@ -15,6 +15,7 @@
     ],
     "id":0,
     "repo":"DFM",
+    "summary":{"en":"Announces speed at intervals, which can shorten as the speed changes"},
     "name":{
         "en":"DFM-SpdA"
     }

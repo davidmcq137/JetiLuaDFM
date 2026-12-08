@@ -15,6 +15,7 @@
     ],
     "id":0,
     "repo":"DFM",
+    "summary":{"en":"Drives Engo (ActiveLook) glasses as a head-up display. Needs extra ESP32 hardware in the transmitter"},
     "name":{
         "en":"DFM-HUD"
     }

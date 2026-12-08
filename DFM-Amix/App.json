@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",    
+    "summary":{"en":"Builds the two mixing curves that correct knife-edge trim on aileron and elevator"},
     "name":{
         "en":"DFM-Amix"
     }

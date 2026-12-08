@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Up to four different announcements from one momentary button, chosen by pressing it several short times or once long"},
     "name":{
         "en":"DFM-SWT"
     }

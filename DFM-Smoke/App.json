@@ -11,6 +11,7 @@
     ],
     "id":0,
     "repo":"DFM",
+    "summary":{"en":"Smoke pump controller: by switch, knob or voice command, in Morse or other patterns, or with a duty cycle set by telemetry"},
     "name":{
 	"en":"DFM-Smoke"
     }

@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Computes and announces glide ratio"},
     "name":{
 	"en":"DFM-GRat"
     }

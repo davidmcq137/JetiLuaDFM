@@ -18,6 +18,7 @@
 	3866
     ],
     "id":0,
+    "summary":{"en":"Shows the model's flight path on the transmitter screen over a map image of your field, zooming to fit. No-fly zones with warnings, and a triangle racecourse"},
     "name":{
 	"en":"DFM-Maps"
     }

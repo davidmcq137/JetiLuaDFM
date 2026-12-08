@@ -11,6 +11,7 @@
     ],
     "id":0,
     "repo":"DFM",
+    "summary":{"en":"A turbine dashboard for the CTU (RPM, EGT, fuel, pump, status), a modified version of Daniel M's CTU app"},
     "name":{
 	"en":"CTU-DFM"
     }

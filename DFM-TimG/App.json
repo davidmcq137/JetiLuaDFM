@@ -15,6 +15,7 @@
     ],
     "id":0,
     "repo":"DFM",
+    "summary":{"en":"The \"geriatric timer\": a flight timer and fuel display in a large font, with announcements"},
     "name":{
         "en":"DFM-TimG"
     }

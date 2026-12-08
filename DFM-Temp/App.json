@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Temperature display, with pictures of the engines and where the probes are"},
     "name":{
 	"en":"DFM-Temp"
     }

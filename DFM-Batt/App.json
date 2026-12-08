@@ -23,6 +23,7 @@
     ],
     "id":0,
     "repo":"DFMHC",
+    "summary":{"en":"Battery tracker: define groups of packs, choose the packs for each flight, and keep their cycle counts"},
     "name":{
 	"en":"DFM-Batt"
     }

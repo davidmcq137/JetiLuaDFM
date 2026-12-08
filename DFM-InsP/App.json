@@ -18,6 +18,7 @@
 	3866
     ],
     "id":0,
+    "summary":{"en":"Instrument panels: gauges and displays that you design on the website, shown as telemetry windows"},
     "name":{
         "en":"DFM-InsP"
     }

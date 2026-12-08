@@ -19,6 +19,7 @@
     ],
     "id":0,
     "repo":"DFM",
+    "summary":{"en":"Rescue mode for gliders: steers the model home when the pilot loses sight of it. Conceived by Harry Curzon"},
     "name":{
         "en":"DFM-Rscu"
     }
