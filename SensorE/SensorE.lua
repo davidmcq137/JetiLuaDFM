@@ -2,116 +2,31 @@
 
    SensorE.lua
 
-   See SensorE.txt for a full description.
+   Simulated telemetry sensors for the JETI Studio DC/DS emulator.
+   The full description is in SensorE.md, next to this file: quick
+   start, the config files (sensorEmulator.jsn, sensorEmulatorGPS.jsn),
+   the clock, the test API (system.SensorE) and examples.
 
-   Usage: 
+   In short: start this app before the apps that use sensors. The first
+   system.getSensors() call loads the config from the folder named by
+   "configDir" in Apps/SensorE.jsn (or chosen by UIDriver), and starts
+   the simulation.
 
-   This is a stand-alone lua app intended to be run on the Jeti
-   DC/DS-24 emulator. It creates a set of software "virtual sensors"
-   that are specified in a json file sensorEmulator.jsn. It is
-   expected that individual copies of this jsn file will exist in
-   various app directories. Thus an indirection convention is employed
-   with a file Apps/SensorE.jsn.  This file contains the directory in
-   which to find sensorEmulator.jsn. You are of course free to specify
-   configDir to be Apps which puts the config file in the directory
-   with all the lua apps.
+   Routines replaced (emulator and TestMitter only; nothing on a TX):
 
-   If Apps/SensorE.jsn does not exist, or has no configDir, SensorE uses
-   its own sample config in Apps/SensorE/SensorE/ (configDir "SensorE")
-
-   Start this app first, and then when subsequent apps are started they
-   will have their system telemetry routines redirected to the
-   emulator.
-
-   The config is loaded, and the simulation started, by the first
-   system.getSensors() call. Later calls only return the list, as on a TX,
-   unless the folder or the files have changed. To start the simulation
-   again, restart SensorE.
-
-   System routines replaced are:
-
-      system.getSensors() 
+      system.getSensors()
       system.getSensorByID()
-      system.getSensorValueByID() 
+      system.getSensorValueByID()
+      gps.getPosition()
       system.playFile()
-      system.playNumber() 
+      system.playNumber()
+      system.playBeep()
       system.vibration()
-      system.getDateTime()
-      system.getTime()
-
-   The emulator's own getDateTime() always gives 2012-03-01 12:22 and its
-   clock can't be set, so SensorE supplies the TX time (see "Clock" below;
-   by default the PC's). Time and date sensors (type 5) get UTC, or the
-   time of "gpsZone".
+      system.getDateTime()   (not under TestMitter)
+      system.getTime()       (not under TestMitter)
 
    The capability to use lua code in the virtual sensors is inspired
    by Jeti's V-sensor.lua app
-
-   Test driver API (system.SensorE, used by UIDriver.lua). Nothing
-   changes unless these are called; holding switch SI still freezes
-   time as before.
-
-      getState()        {t, paused, stepsPending, x, y, lat, lon, held,
-                         xp, yp, heading, zp, pitch, course, configDir,
-                         field, gps}; course is the true course over
-                         ground of the last step (undelayed, see latencyMs
-                         in the GPS config)
-                         x, y: the last position before trueDir rotation
-      pause(on)         freeze (true) or resume time AND the GPS
-                         simulator (xString etc. stop stepping)
-      step(n)           while paused: run the GPS simulator n more steps,
-                         each one GPSMINMS (200 ms) of simulated time
-      setTime(sec)      set t; the GPS path is re-evaluated once
-      setPosition(x, y) hold the GPS output at x, y (same units and frame
-                         as xString/yString); setPosition(nil) releases
-      setPosition({lat=, lon=[, north=, east=]})  hold it at a lat/lon,
-                         optionally offset north/east in metres. Pass
-                         lat/lon as strings ("41.340050") for full
-                         precision; getState() then reports the matching
-                         x, y. getState also has latStr/lonStr
-      setVars(tbl)      set any of xp, yp, heading, zp, pitch, or a
-                         variable of the GPS config's "vars" (the
-                         persistent simulator state); the position is
-                         re-encoded without stepping
-      setField(f)       choose the GPS origin field by name or index, as
-                         on SensorE's form
-   The functions return true, or false and a message.
-   sensorEmulatorGPS.jsn can declare extra state variables for the
-   simulator, each with a start value and a formula evaluated once per
-   GPS step, like hString:
-      "vars": {"r1": {"init": 0, "step": "r1 + (O1(-25,25) - r1) * 0.15"},
-               "r2": {"init": 0, "step": "r2 + (r1 - r2) * 0.15"}}
-   All formulas of a step see the values of the previous step. The
-   variables are visible to every formula and sensor (luaExp) by name and
-   in getState().vars. (Coded by Claude Code with guidance from
-   D. McQueeney, 2026-12-05, for DFM-Rscu's turn-lag model.)
-   sensorEmulatorGPS.jsn can give the origin as strings too:
-      "lat0s": "41.340050", "lon0s": "-74.430933"
-   These are used instead of lat0/lon0 when both are present: json.decode
-   makes numbers float32 on JETI (0.2-0.3 m off), and gps.newPoint takes
-   strings at full precision. lat0/lon0 can then be left out.
-   gps.getPosition returns what a TX gets from a real EX GPS sensor: the
-   position on the 0.001-minute grid of the sensor value (about 1.9 m
-   N-S, 1.4 m E-W at 41 N), so flight paths drawn from it are as jagged
-   as on a TX. "exPrecision": false in sensorEmulatorGPS.jsn gives the
-   simulator's exact point instead. getState's lat/lon and latStr/lonStr
-   are always the exact (simulated) position.
-   If system.UIDriver.sensorConfig is set, it is used as the configDir
-   instead of SensorE.jsn's. UIDriver sets it to the target app's
-   config.jsn "sensorConfig", else to Apps/<App>/SensorE when that has a
-   config, else to SensorE's own Apps/SensorE/SensorE. Only SensorE run
-   without UIDriver (an app opened by hand) uses SensorE.jsn's configDir.
-
-   Where the config lives: each app keeps its own in Apps/<App>/SensorE/
-   (sensorEmulator.jsn, sensorEmulatorGPS.jsn), next to its UIDriver/
-   folder. A variant is a subfolder holding only the files that differ,
-   e.g. Apps/DFM-Rscu/SensorE/maps/sensorEmulatorGPS.jsn: a file missing
-   from a subfolder of a SensorE folder is read from that SensorE folder.
-   A configDir (SensorE.jsn's or UIDriver's) is either a path from the
-   emulator root ("Apps/DFM-Rscu/SensorE/maps", "Apps", any folder) or
-   short: "DFM-Rscu" means Apps/DFM-Rscu/SensorE and "DFM-Rscu/maps"
-   Apps/DFM-Rscu/SensorE/maps. So DFM-Maps can fly with Rscu's flight
-   simulation: "sensorConfig": "DFM-Rscu" in DFM-Maps/UIDriver/config.jsn.
 
    Bug fixes:
 
@@ -1444,7 +1359,7 @@ end
 
 --------------------------------------------------------------------------------
 -- system.SensorE: lets a test driver (UIDriver) control the emulation.
--- See the header. Nothing changes unless it is called
+-- See SensorE.md, section 9. Nothing changes unless it is called
 --------------------------------------------------------------------------------
 
 local SEapi = {version = 1}

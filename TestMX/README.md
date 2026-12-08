@@ -18,7 +18,7 @@ The reference for each tool:
 | The unattended runner and its options | header of [`TestMX/testmx-uid.lua`](testmx-uid.lua) |
 | Fixtures (test data) | [`TestMX/fixtures/README.txt`](fixtures/README.txt) |
 | Fake Engo glasses (DFM-HUD's serial port) | header of [`TestMX/devices/engo.lua`](devices/engo.lua) |
-| SensorE (simulated sensors and flight) | [`SensorE/SensorE.txt`](../SensorE/SensorE.txt) |
+| SensorE (simulated sensors and flight) | [`SensorE/SensorE.md`](../SensorE/SensorE.md) |
 | SensorL (log replay) | [`SensorL/README.txt`](../SensorL/README.txt) |
 | The test suite, with working examples | [`TestMX/test/run-tests.sh`](test/run-tests.sh) |
 
