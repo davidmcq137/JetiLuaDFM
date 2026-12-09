@@ -120,3 +120,34 @@ A Kwik Fli flight with a current/voltage/capacity sensor added (an MUI
 or the ESC's telemetry) and the GPSLog3 kept at its 12-05 settings
 would give the demo a battery gauge with a limit near the end. That
 needs a new flight; the user can say if it's worth flying.
+
+## Added: two simplified logs (rewritten, not original)
+
+The user wants simpler logs for examples, so these two are rewritten
+copies of the Kwik Fli logs above. The originals stay in `TestMX/test/`
+unchanged. The rewriter (`logedit.py`, on the Linux machine) keeps the
+JETI format exactly (LF, latin-1, 9-digit times, the same sensor ids,
+types and decimals); with no options it gives back a byte-identical file.
+Trimmed logs start with one line per sensor carrying the last value each
+parameter had before the cut (JETI logs only changes), and their times
+are rebased to start at 1 ms (a line at time 0 would read as a label
+line).
+
+- `TestMX/test/20261205-16-07-41-flight2.log.gz`: the main pick, cut to
+  flight 2 only (original 477-742 s). 4:24 long; airborne 13-243 s
+  (3:49). All 9 values kept; labels were already English. Same GPS
+  (0.17 s median, 1.0 s worst), runway runs 335 and 341.
+- `TestMX/test/20261204-13-35-34-simple.log.gz`: the 12-04 flight cut
+  to 110-535 s (7:04 long; airborne 25-397 s), GPSLog3 labels in
+  English, and 13 values instead of 27. Kept: Rx REX10 U Rx, A1, A2,
+  Q; GPSLog3 Time, Latitude, Longitude, Speed (km/h), Height (was
+  Hoehe), Altitude (was Hoehe NN), Distance (was Entfernung), Satellites
+  (was Satelliten), Vario. Dropped: Datum, VarioTEK, R_relativ,
+  RxSpannung, Luftdruck, Gleitzahl, Hoehengew., Temp. int, Acc_X/Y/Z,
+  ENL, Impuls ein, AirSpeed. The Rx voltage alarm and telemetry-loss
+  messages were after the cut, so this log has no messages.
+
+Both read back through the Linux log tools with the same flight, GPS and
+runway figures as the originals. They have not been replayed in the
+emulator (SensorL) or in JAFO yet. If JAFO wants other cuts, labels or
+values, say which and the user can have them rewritten.
