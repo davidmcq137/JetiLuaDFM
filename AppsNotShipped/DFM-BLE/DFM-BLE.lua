@@ -53,6 +53,8 @@
      0.15 the sound files move to an Audio folder, as in the other DFM apps
      0.16 the four sticks, P1-P4, always sent as a fourth sensor,
           0xA41F:0xDF04, every 100 ms (the iOS app draws the sticks)
+     0.17 the status moves from the menu to the telemetry window only,
+          with the sensor count and the serial-out stats added there
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -62,7 +64,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.16"
+local appVersion = "0.17"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -725,29 +727,8 @@ end
 -- menu
 
 local formPage = 1
-local statusIds -- label ids of the live status rows while the menu is open
-local lastStatus = 0
-
-local function serialOutText()
-   return string.format("%d bytes, %d errors%s", stats.sent, stats.writeErrors,
-			crcFn and ", CRC" or "")
-end
-local function sendingText()
-   return string.format("%d sensors, %d values", #sensors, nValues)
-end
--- filled in below, once espText and phoneText exist
-local statusRows
-
-local function updateStatus(now)
-   if not statusIds or now - lastStatus < 500 then return end
-   lastStatus = now
-   for i, r in ipairs(statusRows) do
-      form.setProperties(statusIds[i], {label = r[2]()})
-   end
-end
 
 local function closeForm()
-   statusIds = nil
 end
 local valueTop = 1 -- first row shown on the values page
 
@@ -835,12 +816,8 @@ local function keyForm(key)
    end
 end
 
-statusRows = {{"ESP32", espText}, {"Phone", phoneText},
-	      {"Serial out", serialOutText}, {"Sending", sendingText}}
-
 local function initForm(sub)
    formPage = sub or 1
-   statusIds = nil
    if formPage == 2 then
       form.setTitle("Values sent")
       form.setButton(5, "Back", ENABLED)
@@ -957,13 +934,6 @@ local function initForm(sub)
       end)
    end
 
-   statusIds = {}
-   for i, r in ipairs(statusRows) do
-      form.addRow(2)
-      form.addLabel({label = r[1]})
-      statusIds[i] = form.addLabel({label = r[2](), alignRight = true})
-   end
-
    form.addRow(1)
    form.addLink(function()
 	 pulse(6, 1)
@@ -990,20 +960,43 @@ end
 --------------------------------------------------------------------------------
 -- telemetry window
 
+-- Bytes written to the serial port, short: "850 B", "45 kB", "2.3 MB"
+local function bytesText(n)
+   if n < 10000 then return string.format("%d B", n) end
+   if n < 10000000 then return string.format("%d kB", n // 1000) end
+   return string.format("%.1f MB", n / 1000000)
+end
+
+-- The status, shown only here (the menu doesn't repeat it). The big window
+-- takes four lines: in FONT_NORMAL when they all fit, else FONT_MINI (the
+-- DS-24 II's big window is 150 x 68, so usually MINI there).
 local function printTele(w, h)
    local line1 = "ESP32 " .. espText()
-   local line2 = "Phone " .. phoneText()
-   local line3 = string.format("%d values, %d/s", nValues, stats.valuesPerSec)
    if h < 40 then
       lcd.drawText(4, (h - lcd.getTextHeight(FONT_MINI)) // 2,
 		   (esp.phone == ST_RECEIVING and "Phone receiving" or line1),
 		   FONT_MINI)
       return
    end
-   local fh = lcd.getTextHeight(FONT_NORMAL)
-   lcd.drawText(4, 2, line1, FONT_NORMAL)
-   lcd.drawText(4, 2 + fh, line2, FONT_NORMAL)
-   lcd.drawText(4, 2 + 2 * fh, line3, FONT_NORMAL)
+   local lines = {line1, "Phone " .. phoneText(),
+		  string.format("%d sensors, %d values, %d/s", #sensors, nValues,
+				stats.valuesPerSec),
+		  string.format("Serial %s, %d err%s", bytesText(stats.sent),
+				stats.writeErrors, crcFn and ", CRC" or "")}
+   local font = FONT_NORMAL
+   local fh = lcd.getTextHeight(font)
+   local fits = #lines * fh + 2 <= h
+   for _, l in ipairs(lines) do
+      if lcd.getTextWidth(font, l) > w - 6 then fits = false end
+   end
+   if not fits then
+      font = FONT_MINI
+      fh = lcd.getTextHeight(font)
+   end
+   local y = math.max(0, (h - #lines * fh) // 2)
+   for i, l in ipairs(lines) do
+      lcd.drawText(4, y + (i - 1) * fh, l, font)
+   end
 end
 
 --------------------------------------------------------------------------------
@@ -1011,7 +1004,6 @@ end
 local function loop()
    local now = system.getTimeCounter()
    endPulses(now)
-   updateStatus(now)
    updateOwnTimers(now)
    if not sid then return end
 
