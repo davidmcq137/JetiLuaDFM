@@ -42,6 +42,7 @@ Built 2026-12-08, tried by the user on the grey and the colour pair
    amber-yellow** (red and green together) at the grey level's
    brightness; grey and colour commands can be mixed in one gauge and
    inside one hold...flush group.
+   - **The colour pair is an ENGO 3** (it advertises as "ENGO 3 060137").
    - **Hardware version String: `ALK03A-MDP08ACRG`.** The grey pair
      (an Engo 2) says just **`ALK02C`**, with no display part, so JAFO
      takes any `ALK…` string without `MDP08` as grey.
