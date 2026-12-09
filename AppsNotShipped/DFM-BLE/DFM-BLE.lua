@@ -51,6 +51,8 @@
      0.14 messages from the iOS app through the ESP32; the first plays a
           sound file (the glasses' Maneuver screen announces passes)
      0.15 the sound files move to an Audio folder, as in the other DFM apps
+     0.16 the four sticks, P1-P4, always sent as a fourth sensor,
+          0xA41F:0xDF04, every 100 ms (the iOS app draws the sticks)
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -60,7 +62,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.15"
+local appVersion = "0.16"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -76,6 +78,7 @@ local ST_LINK_ERROR, ST_STARTED = 0x23, 0x24
 
 local BAUD = 115200
 local SEND_MS = 200         -- values, about JETI's sensor update rate
+local STICK_MS = 100        -- the sticks, faster: the iOS app draws them live
 local DESCRIBE_MS = 10000   -- labels again, so a rebooted ESP32 recovers
 local RESCAN_EMPTY_MS = 5000 -- look for sensors again while there are none
 local ESP_TIMEOUT_MS = 12000 -- no heartbeat for this long: ESP32 not answering
@@ -93,6 +96,10 @@ local MAX_LABEL, MAX_UNIT = 31, 7
 --   0xDF03 "TX timers": the TX's timers 1-10, param = timer number, in
 --          seconds with 1 decimal (int22, signed). Read only, with JETI's
 --          timer library (6.05 on, DC/DS-24 II only; absent elsewhere).
+--   0xDF04 "TX sticks": the four stick axes, param k = Pk, always sent
+--          (no menu entry, and not under "Send TX controls"), every
+--          STICK_MS. The physical sticks, whatever the stick mode: P1 and
+--          P2 the right stick (horizontal, vertical), P3 and P4 the left.
 -- The params are fixed (slot 3 is always param 3, even when slot 2 is empty)
 -- because the iOS app links its variables by sensor + param. EX value ids
 -- above 15 need an escape that is untested, so each sensor stays below 16.
@@ -100,9 +107,12 @@ local MAX_LABEL, MAX_UNIT = 31, 7
 -- right 4 bytes, 1F A4 01 DF and 1F A4 02 DF.
 local CTL_SLOT_ID, CTL_SWITCH_ID = 0xDF01A41F, 0xDF02A41F
 local CTL_TIMER_ID = 0xDF03A41F
+local CTL_STICK_ID = 0xDF04A41F
 local CTL_PIDS = {[string.pack("<I4", CTL_SLOT_ID)] = true,
 		  [string.pack("<I4", CTL_SWITCH_ID)] = true,
-		  [string.pack("<I4", CTL_TIMER_ID)] = true}
+		  [string.pack("<I4", CTL_TIMER_ID)] = true,
+		  [string.pack("<I4", CTL_STICK_ID)] = true}
+local N_STICK = 4
 local N_TIMER = 10              -- native timers are ids 1-10 (11-20 are Lua's)
 local TIMER_TYPE, TIMER_DEC = 4, 1 -- int22, tenths of a second
 -- Without the timer library, DFM-BLE keeps timers of its own (as DFM-HUD
@@ -161,7 +171,7 @@ local timerKey = ""   -- its timers and labels as a string, to notice changes
 local ownTimers = {}
 local needReset = true
 local rescanWanted = true -- read the sensor list on the next loop
-local lastSend, lastDescribe, lastScan
+local lastSend, lastStick, lastDescribe, lastScan
 
 local esp = {seen = nil, phone = ST_NO_PHONE, errors = 0, starts = 0}
 local stats = {sent = 0, writeErrors = 0, valuesPerSec = 0, fromPhone = 0}
@@ -338,6 +348,19 @@ local function addControls(list, keys)
    return #slot.values + #sw.values
 end
 
+-- Adds the "TX sticks" sensor to the list; returns how many values
+local function addSticks(list, keys)
+   local e = {id = CTL_STICK_ID, pid = string.pack("<I4", CTL_STICK_ID),
+	      name = "TX sticks", values = {}, ctl = "stick"}
+   for k = 1, N_STICK do
+      e.values[k] = {param = k, label = "P" .. k, unit = "%", dec = CTL_DEC,
+		     type = CTL_TYPE}
+   end
+   list[#list + 1] = e
+   keys[#keys + 1] = "sticks"
+   return N_STICK
+end
+
 local function hasTimerLib()
    return timer and timer.getByID and not OWN_TIMERS_TEST
 end
@@ -455,6 +478,7 @@ local function readSensors()
    end
    nReal = #list
    count = count + addControls(list, keys)
+   count = count + addSticks(list, keys)
    if timerEntry then
       list[#list + 1] = timerEntry
       count = count + #timerEntry.values
@@ -489,12 +513,18 @@ local function ctlRaw(x)
    return round(x * 1000), CTL_DEC, CTL_TYPE
 end
 
-local function sendValues(now)
+-- Sends the sticks' values (sticks true) or every other sensor's
+local function sendValues(now, sticks)
    for _, e in ipairs(sensors) do
       local parts, n = {}, 0
-      for _, v in ipairs(e.values) do
+      local stick = e.ctl == "stick"
+      -- all four in one call; nil for a stick the TX doesn't give
+      local pos = stick and sticks and {system.getInputs("P1", "P2", "P3", "P4")}
+      for _, v in ipairs(stick == (sticks or false) and e.values or {}) do
 	 local raw, dec, typ
-	 if e.ctl == "slot" or e.ctl == "switch" then
+	 if stick then
+	    raw, dec, typ = ctlRaw(pos[v.param])
+	 elseif e.ctl == "slot" or e.ctl == "switch" then
 	    -- the item from the menu now, in case it changed since the scan
 	    local item = ctlSwitches[v.input].item
 	    raw, dec, typ = ctlRaw(item and system.getInputsVal(item))
@@ -740,7 +770,7 @@ local function valueText(v)
 end
 
 -- Rows for the values page: a heading per sensor, then its values.
--- DFM-BLE's own sensors (TX controls, switches, timers) first, as the iOS
+-- DFM-BLE's own sensors (TX controls, switches, sticks, timers) first, as the iOS
 -- app lists them.
 local function valueRows()
    local rows = {}
@@ -1003,9 +1033,13 @@ local function loop()
       lastDescribe = now
    end
 
+   if now - lastStick >= STICK_MS then
+      lastStick = now
+      sendValues(now, true)
+   end
    if now - lastSend >= SEND_MS then
       lastSend = now
-      sendValues(now)
+      sendValues(now, false)
    end
 
    if now - valueCountStart >= 1000 then
@@ -1035,6 +1069,7 @@ local function init()
    local now = system.getTimeCounter()
    -- relative to the clock, never to 0: the emulator's counter can start negative
    lastSend, lastDescribe, valueCountStart = now, now - DESCRIBE_MS, now
+   lastStick = now
    lastScan = now - RESCAN_EMPTY_MS
 
    gpio.mode(5, "out-pp")
