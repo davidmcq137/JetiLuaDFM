@@ -45,8 +45,9 @@ Built 2026-12-08, tried by the user on the grey and the colour pair
    - **Hardware version String: `ALK03A-MDP08ACRG`.** The grey pair
      (an Engo 2) says just **`ALK02C`**, with no display part, so JAFO
      takes any `ALK…` string without `MDP08` as grey.
-   - **Firmware version:** in JAFO's Log but not copied down; to follow
-     if you need it.
+   - **Firmware version: 4.14.7** on the colour pair (read
+     2026-12-09; the grey Engo 2 has 4.12.1b). JAFO now logs it at
+     every connect.
    - Configs on the colour pair: ALooK v24, Engo v6, JAFO v13; config
      memory 26384 KB free of 29040 KB.
    - The font rules held (codes below 0x7F, at most 125 characters a
