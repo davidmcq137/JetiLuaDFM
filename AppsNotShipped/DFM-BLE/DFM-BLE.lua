@@ -59,6 +59,7 @@
           with the sensor count and the serial-out stats added there
      0.18 the maneuver being flown, from the iOS app (FromPhone type 2),
           written to the TX's log as "Maneuver" and "Figure"
+     0.19 board power on gpio 8 on a DS-24 II (7 on other transmitters)
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -68,7 +69,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.18"
+local appVersion = "0.19"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -197,6 +198,10 @@ local rxBuf = ""
 -- DFM-BLE (re)loaded mid-log has them only from the next log.
 local maneuver = {place = -1, figure = 0, name = ""}
 local gpioTimer = {}  -- pin -> time to end its pulse
+-- The ESP32 board's power enable is P3-3. On a DC/DS-24 that is gpio 7, as
+-- JETI's Lua API 1.7 says; on a DS-24 II gpio 7 comes out on P3-4 and gpio 8
+-- on P3-3 (measured 2026-12-11), so the II uses 8. Set in init.
+local powerPin = 7
 
 --------------------------------------------------------------------------------
 -- frames
@@ -725,7 +730,8 @@ end
 --------------------------------------------------------------------------------
 -- GPIO lines to the ESP32 board (as in DFM-HUD)
 --   6 -> ESP32 D0 = reboot, 5 -> ESP32 D2 = OTA: a 500 ms high pulse
---   7 -> board power: a 500 ms low pulse cycles it
+--   powerPin -> board power (P3-3: 7 on a DS-24, 8 on a DS-24 II):
+--   a 500 ms low pulse cycles it
 -- Pins as DFM-HUD uses them with the HUD board. DFM-HUD's comment names
 -- D2 for reboot, but the working HUD firmware restarts on D0 and starts
 -- OTA on D2, so that comment has the pin names swapped.
@@ -738,7 +744,7 @@ end
 local function endPulses(now)
    for pin, t in pairs(gpioTimer) do
       if now - t >= 0 then
-	 gpio.write(pin, pin == 7 and 1 or 0)
+	 gpio.write(pin, pin == powerPin and 1 or 0)
 	 gpioTimer[pin] = nil
       end
    end
@@ -989,7 +995,7 @@ local function initForm(sub)
 
    form.addRow(1)
    form.addLink(function()
-	 pulse(7, 0)
+	 pulse(powerPin, 0)
 	 system.messageBox("Cycling ESP32 power")
    end, {label = "Cycle ESP32 power >>"})
 
@@ -1089,8 +1095,10 @@ local function loop()
 end
 
 local function init()
-   local _, emflag = system.getDeviceType()
+   local devType, emflag = system.getDeviceType()
    emulator = emflag ~= 0
+   if devType and string.find(devType, "II", 1, true) then powerPin = 8 end
+   print(appName .. ": " .. tostring(devType) .. ", ESP32 power on gpio " .. powerPin)
    crcFn, crcSource = chooseCrc()
    ctlOn = system.pLoad("ctlOn", 1) == 1
    for i, input in ipairs(INPUTS) do setSwitch(i, system.pLoad(input.key)) end
@@ -1114,10 +1122,10 @@ local function init()
 
    gpio.mode(5, "out-pp")
    gpio.mode(6, "out-pp")
-   gpio.mode(7, "out-pp")
+   gpio.mode(powerPin, "out-pp")
    gpio.write(5, 0)
    gpio.write(6, 0)
-   gpio.write(7, 1) -- ESP32 board power on
+   gpio.write(powerPin, 1) -- ESP32 board power on
 
    openPort(choosePort())
 
