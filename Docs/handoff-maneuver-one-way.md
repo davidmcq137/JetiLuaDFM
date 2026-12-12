@@ -53,6 +53,12 @@ clears, for the guide. Use it for the passes too:
 - `inside` still has to follow the model during an ignored pass, so the
   next one is seen.
 
+**The switch going on always starts a pass, whichever way the model is
+flying** (the user, 2026-12-11), as it does today, and that pass sets the
+direction. The one-way rule is only for the model coming back over the
+screen with the switch left on. So a pilot set to "one way" can still fly
+both ways by working the switch by hand for each pass.
+
 Only the way **in** should count, not the side it leaves by: a half Cuban 8
 goes out the way it came in.
 
@@ -68,11 +74,12 @@ user agreed to this.
 ## To think about
 
 - **A separate clear switch:** there the Maneuver switch going off and on
-  doesn't clear, so the direction stays until the clear switch is used. Is
-  that what the pilot would expect?
+  doesn't clear, so `track.direction` stays until the clear switch is used.
+  For the rule above, the switch going on needs to set the direction anew
+  there too, without clearing the screen.
 - **The switch turned on during the way back:** that leg would set the
-  direction, and the real passes would then be ignored until the switch is
-  turned off and on. Perhaps the screen could show which way it expects.
+  direction, and with the switch left on the real passes would then be
+  ignored until it is turned off and on. Perhaps the screen could show which way it expects.
 
 ## Please tell us
 
