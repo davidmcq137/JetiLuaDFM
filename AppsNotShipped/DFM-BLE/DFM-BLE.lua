@@ -60,6 +60,8 @@
      0.18 the maneuver being flown, from the iOS app (FromPhone type 2),
           written to the TX's log as "Maneuver" and "Figure"
      0.19 board power on gpio 8 on a DS-24 II (7 on other transmitters)
+     0.20 "ESP32 power" on/off in the menu instead of cycling the power;
+          on at every start, off when the app exits
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -69,7 +71,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.19"
+local appVersion = "0.20"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -202,6 +204,7 @@ local gpioTimer = {}  -- pin -> time to end its pulse
 -- JETI's Lua API 1.7 says; on a DS-24 II gpio 7 comes out on P3-4 and gpio 8
 -- on P3-3 (measured 2026-12-11), so the II uses 8. Set in init.
 local powerPin = 7
+local espOn = true    -- board power, from the menu; not saved: on at every start
 
 --------------------------------------------------------------------------------
 -- frames
@@ -648,6 +651,7 @@ end
 -- emulator, the ESP32's log text arrives on the same port):
 -- status 0xFF 0xA2 0x00 0x06 code 0xAA, and FromPhone 0xEE 0x30 ... 0xBB.
 local function onRead(data)
+   if not espOn then return end -- switched off (on USB it still runs and sends)
    rxBuf = rxBuf .. data
    while true do
       local i = string.find(rxBuf, "\xFF\xA2\x00\x06", 1, true)
@@ -731,7 +735,7 @@ end
 -- GPIO lines to the ESP32 board (as in DFM-HUD)
 --   6 -> ESP32 D0 = reboot, 5 -> ESP32 D2 = OTA: a 500 ms high pulse
 --   powerPin -> board power (P3-3: 7 on a DS-24, 8 on a DS-24 II):
---   a 500 ms low pulse cycles it
+--   high = on; switched in the menu, off when the app exits
 -- Pins as DFM-HUD uses them with the HUD board. DFM-HUD's comment names
 -- D2 for reboot, but the working HUD firmware restarts on D0 and starts
 -- OTA on D2, so that comment has the pin names swapped.
@@ -744,16 +748,33 @@ end
 local function endPulses(now)
    for pin, t in pairs(gpioTimer) do
       if now - t >= 0 then
-	 gpio.write(pin, pin == powerPin and 1 or 0)
+	 gpio.write(pin, 0)
 	 gpioTimer[pin] = nil
       end
    end
+end
+
+local function setEspPower(on)
+   espOn = on
+   if not on then
+      -- the reboot and OTA lines low too, if a pulse is running
+      for pin in pairs(gpioTimer) do gpio.write(pin, 0) end
+      gpioTimer = {}
+      maneuverOff("ESP32 off")
+   end
+   gpio.write(powerPin, on and 1 or 0)
+   -- forget the old status, and send everything again when it is back
+   esp.seen, esp.phone = nil, nil
+   rxBuf = ""
+   stats.valuesPerSec = 0
+   needReset = true
 end
 
 --------------------------------------------------------------------------------
 -- status text
 
 local function espText()
+   if not espOn then return "off" end
    if not sid then return "no serial port" end
    if not esp.seen then return "no reply yet" end
    local age = system.getTimeCounter() - esp.seen
@@ -987,20 +1008,24 @@ local function initForm(sub)
       end)
    end
 
+   form.addRow(2)
+   form.addLabel({label = "ESP32 power", width = 220})
+   local powerBox
+   powerBox = form.addCheckbox(espOn, function(value)
+	 setEspPower(not value)
+	 form.setValue(powerBox, espOn)
+   end)
+
    form.addRow(1)
    form.addLink(function()
+	 if not espOn then system.messageBox("BLE: ESP32 is off") return end
 	 pulse(6, 1)
 	 system.messageBox("Rebooting ESP32")
    end, {label = "Reboot ESP32 >>"})
 
    form.addRow(1)
    form.addLink(function()
-	 pulse(powerPin, 0)
-	 system.messageBox("Cycling ESP32 power")
-   end, {label = "Cycle ESP32 power >>"})
-
-   form.addRow(1)
-   form.addLink(function()
+	 if not espOn then system.messageBox("BLE: ESP32 is off") return end
 	 pulse(5, 1)
 	 system.messageBox("ESP32 OTA started")
    end, {label = "Start ESP32 OTA >>"})
@@ -1059,7 +1084,7 @@ local function loop()
    endPulses(now)
    updateOwnTimers(now)
    if esp.seen and now - esp.seen > ESP_TIMEOUT_MS then maneuverOff("ESP32 silent") end
-   if not sid then return end
+   if not sid or not espOn then return end
 
    -- system.getSensors() only when needed: under SensorE in the emulator
    -- every call reloads SensorE's config (and prints its start-up lines)
@@ -1125,7 +1150,7 @@ local function init()
    gpio.mode(powerPin, "out-pp")
    gpio.write(5, 0)
    gpio.write(6, 0)
-   gpio.write(powerPin, 1) -- ESP32 board power on
+   setEspPower(true)
 
    openPort(choosePort())
 
@@ -1142,6 +1167,7 @@ local function init()
 end
 
 local function destroy()
+   setEspPower(false)
    if sid then serial.deinit(sid) end
    sid = nil
 end
