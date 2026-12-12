@@ -28,6 +28,8 @@
      0x30 FromPhone type data
        type 1: play a file, data = its name; played from FILE_DIR
        (/Apps/DFM-BLE/Audio/), queued.
+       type 2: the maneuver being flown. In: place (1-127), figure code,
+       name (ASCII, at most 30 bytes); out: FF. Logged (see below).
        Other types are ignored, so the iOS app can add some ahead of us.
 
    Derived from DFM-HUD (serial set-up, sensor list, GPIO control).
@@ -55,6 +57,8 @@
           0xA41F:0xDF04, every 100 ms (the iOS app draws the sticks)
      0.17 the status moves from the menu to the telemetry window only,
           with the sensor count and the serial-out stats added there
+     0.18 the maneuver being flown, from the iOS app (FromPhone type 2),
+          written to the TX's log as "Maneuver" and "Figure"
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -64,12 +68,14 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.17"
+local appVersion = "0.18"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
 local CMD_FROM_PHONE = 0x30 -- ESP32 to TX
 local PHONE_PLAY = 1        -- FromPhone type: play a file
+local PHONE_MANEUVER = 2    -- FromPhone type: the maneuver being flown
+local DEBUG_PHONE = false   -- true: print every message from the phone, in hex
 local FILE_DIR = "/Apps/DFM-BLE/Audio/" -- the sound files, as in the other DFM apps
 local MAX_PHONE_FRAME = 7 + 33    -- a type byte and 32 bytes of data
 local PROTOCOL_VERSION = 1
@@ -180,6 +186,16 @@ local stats = {sent = 0, writeErrors = 0, valuesPerSec = 0, fromPhone = 0}
 local valueCount, valueCountStart = 0, 0
 
 local rxBuf = ""
+
+-- The maneuver being flown, as the iOS app's Maneuver screen says (type 2),
+-- for the TX's log: two log variables, written about every 200 ms while
+-- the TX logs. "Maneuver" is the place in the pilot's list, -1 while none
+-- is flown; "Figure" the figure's code (1 Loop, 2 Avalanche, 3 Cuban 8...,
+-- the app's numbers), 0 while none. Back to none when the phone or the
+-- ESP32 goes, so a dropped link doesn't leave a pass open in the log.
+-- Registered in init: the TX refuses while a log file is open, so a
+-- DFM-BLE (re)loaded mid-log has them only from the next log.
+local maneuver = {place = -1, figure = 0, name = ""}
 local gpioTimer = {}  -- pin -> time to end its pulse
 
 --------------------------------------------------------------------------------
@@ -567,21 +583,35 @@ end
 --------------------------------------------------------------------------------
 -- replies from the ESP32
 
+local function maneuverOff(why)
+   if maneuver.place ~= -1 then
+      print(appName .. ": maneuver " .. maneuver.place .. " ended (" .. why .. ")")
+   end
+   maneuver.place, maneuver.figure = -1, 0
+end
+
 local function handleStatus(code)
    esp.seen = system.getTimeCounter()
    if code == ST_CONNECTED or code == ST_NO_PHONE or code == ST_RECEIVING then
       esp.phone = code
+      if code == ST_NO_PHONE then maneuverOff("phone gone") end
    elseif code == ST_LINK_ERROR then
       esp.errors = esp.errors + 1
    elseif code == ST_STARTED then
       esp.starts = esp.starts + 1
       needReset = true -- it has an empty table: send everything again now
+      maneuverOff("ESP32 restarted")
    end
 end
 
 -- A message the phone wrote, passed on by the ESP32: type, then data.
 local function handlePhone(msg)
    stats.fromPhone = stats.fromPhone + 1
+   if DEBUG_PHONE then
+      print(string.format("%s: from phone, type %d, %d bytes: %s", appName, msg:byte(1),
+			  #msg, (msg:gsub(".", function(c)
+				    return string.format("%02X ", c:byte()) end))))
+   end
    local kind, data = msg:byte(1), msg:sub(2)
    if kind == PHONE_PLAY then
       -- a plain name only, so the phone can't reach other folders
@@ -590,6 +620,16 @@ local function handlePhone(msg)
 	 system.playFile(FILE_DIR .. data, AUDIO_QUEUE)
       else
 	 print(appName .. ": play: bad file name refused")
+      end
+   elseif kind == PHONE_MANEUVER then
+      local place, figure = data:byte(1), data:byte(2)
+      if place == 0xFF then
+	 maneuverOff("out")
+      elseif place and place >= 1 and place <= 127 and figure then
+	 maneuver.place, maneuver.figure = place, figure
+	 maneuver.name = data:sub(3):gsub("[^%w%._%- ]", "")
+	 print(string.format("%s: maneuver %d, figure %d \"%s\"", appName, place,
+			     figure, maneuver.name))
       end
    end
 end
@@ -616,6 +656,9 @@ local function onRead(data)
 	 if #rxBuf < j + 3 then rxBuf = string.sub(rxBuf, j) return end
 	 local fmt, len = string.byte(rxBuf, j + 2, j + 3)
 	 if fmt ~= FMT_CRC or len < 8 or len > MAX_PHONE_FRAME then
+	    if DEBUG_PHONE then
+	       print(string.format("%s: EE 30 skipped: fmt %02X, len %d", appName, fmt, len))
+	    end
 	    rxBuf = string.sub(rxBuf, j + 1) -- not one: look further on
 	 elseif #rxBuf < j + len - 1 then
 	    rxBuf = string.sub(rxBuf, j)
@@ -627,6 +670,10 @@ local function onRead(data)
 	       rxBuf = string.sub(rxBuf, j + len)
 	       handlePhone(f:sub(5, len - 3))
 	    else
+	       if DEBUG_PHONE then
+		  print(string.format("%s: EE 30 frame of %d bytes failed its CRC or end",
+				      appName, len))
+	       end
 	       rxBuf = string.sub(rxBuf, j + 1)
 	    end
 	 end
@@ -1005,6 +1052,7 @@ local function loop()
    local now = system.getTimeCounter()
    endPulses(now)
    updateOwnTimers(now)
+   if esp.seen and now - esp.seen > ESP_TIMEOUT_MS then maneuverOff("ESP32 silent") end
    if not sid then return end
 
    -- system.getSensors() only when needed: under SensorE in the emulator
@@ -1076,6 +1124,12 @@ local function init()
    system.registerForm(1, MENU_APPS, appName, initForm, keyForm, printForm,
 		       closeForm)
    system.registerTelemetry(1, appName, 0, printTele)
+   -- labels at most 14 bytes, units 4; returns value and decimals
+   local okM = system.registerLogVariable("Maneuver", "", function() return maneuver.place, 0 end)
+   local okF = system.registerLogVariable("Figure", "", function() return maneuver.figure, 0 end)
+   if not (okM and okF) then
+      print(appName .. ": log variables not registered (a log open, or the TX's 24 used)")
+   end
    print(system.getDateTime().year)
 end
 
