@@ -28,6 +28,11 @@ turbine is typing in four numbers from its data sheet.
 Thrust is in newtons, as the makers publish it. For display,
 1 lbf = 4.44822 N.
 
+`idleThrustN` is optional: KingTech mostly doesn't publish it. When it is
+missing, use 4% of `maxThrustN`. (13 Merlin, Xicoy and KingTech engines with
+both numbers are between 2.7% and 5.5%.) A guess of 2% or 6% instead moves a
+200 N engine by about 2 N at idle and 1 N at 100 kRPM.
+
 ## The formulas
 
 ```
@@ -86,6 +91,18 @@ off: the P100 measured more at idle than the published 2 N, and with the
 published figure the generic curve is up to 5 N below the corrected
 measurements.
 
+Two checks on engines that had no part in choosing the cube (added
+2026-12-13, second version of this note). Magazine tests of two KingTechs
+have a thrust graph; the generic curve got only the endpoints:
+
+| Engine | Worst error, % of full thrust |
+|---|---|
+| K-45G  | 2.2 |
+| K-180G | 1.3 |
+
+Points were read off the graphs. The K-180G one is marked as corrected to
+standard conditions.
+
 The P100 measurements were read off a plot, and the altitude correction
 (pressure ratio 0.82, for Boulder) is our assumption; the report doesn't
 mention one.
@@ -96,6 +113,8 @@ therefore left out a per-turbine table of exact values. If one is ever
 wanted, it can be an optional extra entry.
 
 ## Data to start with
+
+### JetCat
 
 JetCat data sheet dated 2015-07-14, except the P100 idle RPM, which is from
 JetCat's web page (sheets say 40, 42 or 44; the measurements had idle at 44).
@@ -112,7 +131,47 @@ JetCat's web page (sheets say 40, 42 or 44; the measurements had idle at 44).
 | P300-RX  | 35 | 14  | 106 | 300 |
 | P400-RX  | 30 | 13  | 98  | 395 |
 
-Not looked up yet: Merlin 200XBL, Xicoy X45 and X95.
+### Merlin (JetsMunt) and Xicoy, makers' figures
+
+| Turbine | idleKRPM | idleThrustN | maxKRPM | maxThrustN |
+|---|---|---|---|---|
+| Merlin M70XBL  | 50 | 2.8 | 172 | 70  |
+| Merlin M100XBL | 42 | 4   | 152 | 100 |
+| Merlin M166TS  | 32 | 5.5 | 125 | 166 |
+| Merlin M200XBL | 30 | 7   | 115 | 200 |
+| Merlin M210TS  | 28 | 6   | 122 | 210 |
+| Merlin M250XBL | 28 | 7   | 110 | 250 |
+| Xicoy X45      | 60 | 1.8 | 225 | 45  |
+| Xicoy X95      | 48 | 3.8 | 175 | 95  |
+| Xicoy X120     | 40 | 4.3 | 150 | 120 |
+| Xicoy X180     | 28 | 4.8 | 122 | 180 |
+
+### KingTech, idle thrust known
+
+| Turbine | idleKRPM | idleThrustN | maxKRPM | maxThrustN | Source |
+|---|---|---|---|---|---|
+| K-45G  | 55 | 2.5 | 170 | 45.4  | measured, magazine test |
+| K-100G | 43 | 3.8 | 142 | 98    | maker's manual |
+| K-180G | 35 | 7.6 | 123 | 181.7 | measured, RCJI Aug/Sep 2013 |
+
+### KingTech, no idle thrust published (leave `idleThrustN` out)
+
+From a dealer's list; KingTech's own site could not be read from here.
+
+| Turbine | idleKRPM | maxKRPM | maxThrustN |
+|---|---|---|---|
+| K-70G4  | 55 | 180 | 69  |
+| K-85G4  | 50 | 170 | 84  |
+| K-210G4 | 33 | 120 | 206 |
+| K-235G4 | 33 | 109 | 230 |
+| K-260G4 | 33 | 112 | 255 |
+| K-320G4 | 30 | 100 | 314 |
+| K-450G4 | 25 | 90  | 441 |
+
+No idle RPM found, so not usable yet (max kRPM, max N): K-45G4 (232, 44),
+K-102G4 (160, 98), K-142G4 (130, 140 or 142 depending on the source, 137),
+K-160G4 (130, 157), K-180G4 (130, 177). An owner can read the idle RPM off
+the telemetry.
 
 ## What it is not
 
@@ -144,3 +203,9 @@ generic curve. The new files are JAFO's own.
 - P160 and P220: https://arxiv.org/pdf/2205.08330 (Table V)
 - P100 measurements: https://www.colorado.edu/aerospace/sites/default/files/attached-files/ospri_pfr.pdf (Figure 38)
 - JetCat data sheet: https://chiefaircraft.com/pub/media/descriptions/pdf/jetcat-data.pdf
+- Merlin: https://jets-munt.com/wp-content/uploads/2020/06/User-Manual-M-XBL.pdf and https://jets-munt.com/wp-content/uploads/2022/08/Manual-JM-1.pdf
+- Xicoy: https://www.xicoyturbines.com/X45.html, https://www.xicoyturbines.com/X95.html, https://www.xicoyturbines.com/assets/files/XicoyTurbojetManual.pdf
+- KingTech manual: https://kingtechturbine.lu/media/manual/Manual_KingTech20161111.pdf
+- K-45G test: http://www.bvmjets.com/images/KingTech/K-45G_Review.pdf
+- K-180G test: https://www.rcuniverse.com/forum/attachment.php?attachmentid=1941988&d=1385367620
+- KingTech G4 dealer list: http://www.tzimport.com/kingtech-turbine.html
