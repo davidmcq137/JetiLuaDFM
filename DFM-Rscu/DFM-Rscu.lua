@@ -22,7 +22,7 @@
 
 local appName = "DFM-Rscu"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-local appVersion = "0.6.1205a"
+local appVersion = "0.6.1213a"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -522,7 +522,7 @@ local hdgCfg = {mode = 0, dist = 10, maxMs = 3000, vref = 0}
 -- (1/cos(bank) - 1) / (1/cos(maxBank) - 1), but that gives only about a
 -- quarter of the gain at half aileron, and Harry's 2026-12-04 flight lost
 -- most of its height on those partial-bank legs (58 m on one leg)
-local steerCfg = {law = 1, maxBank = 23, yawDamp = 1.0}
+local steerCfg = {law = 1, maxBank = 23, yawDamp = 0.5}
 local STEERTAU = 4       -- s
 local STEERMINVG = 3     -- m/s, the groundspeed used when slower or unknown
 
@@ -535,11 +535,19 @@ local STEERMINVG = 3     -- m/s, the groundspeed used when slower or unknown
 -- Assist receiver in 2D mode sends). In the SensorE model of his logs
 -- (DFM-Rscu/yaw) 1.0 holds course within 3 deg where 1204a weaved +-73,
 -- and stays good with turn lags of 0.6-2 s, 50% faster or slower turns and
--- Yaw or GPS 1.5 s late. 0 = off, as 1204a. No Yaw sensor = no damping
+-- Yaw or GPS 1.5 s late. 0 = off, as 1204a. No Yaw sensor = no damping.
+-- From 0.6.1213a the default is 0.5, the most is 1.0, and the damping may
+-- ask for at most YAWMAXBANK degrees of bank. Harry's 2026-12-13 logs: the
+-- nose turns at about g * tan(bank) / airspeed, only 0.6 s after the bank,
+-- so the slower he flies the stronger the damping acts. With 1.0 at 7-8
+-- m/s the model rolled +-40 deg every 2 s; with 0.5 (and with 1.0 at
+-- 12-13 m/s) it did not. SensorE model: DFM-Rscu/yaw-slow
 local yawRate              -- deg/s, nil when unknown
 local yawHist = {}         -- {t, v} samples of the Yaw sensor
 local YAWSAMPLEMS = 100
 local YAWRATEMS = 400      -- the rate is measured over at least this
+local YAWDAMPMAX = 10      -- most the menu allows, in tenths
+local YAWMAXBANK = 10      -- deg, the most bank the damping may ask for
 
 local function yawUpdate(v, now)
    local h = yawHist
@@ -563,7 +571,10 @@ end
 local function bankAileron(steer, vg)
    vg = math.max(vg or 0, STEERMINVG)
    local bank = math.deg(math.atan(vg * math.rad(steer) / (STEERTAU * 9.81)))
-   if yawRate then bank = bank - steerCfg.yawDamp * yawRate end
+   if yawRate then
+      local damp = steerCfg.yawDamp * yawRate
+      bank = bank - math.max(-YAWMAXBANK, math.min(YAWMAXBANK, damp))
+   end
    return math.max(-1, math.min(1, bank / steerCfg.maxBank))
 end
 
@@ -1516,7 +1527,7 @@ local function initForm(subform)
       -- degrees of bank per deg/s of nose turn rate, in tenths (10 = 1.0)
       form.addRow(2)
       form.addLabel({label="Yaw damping", font=FONT_NORMAL, width=180})
-      form.addIntbox(math.floor(steerCfg.yawDamp * 10 + 0.5), 0, 30, 10, 1, 1,
+      form.addIntbox(math.floor(steerCfg.yawDamp * 10 + 0.5), 0, YAWDAMPMAX, 5, 1, 1,
 		     (function(x)
 			   steerCfg.yawDamp = x / 10
 			   system.pSave("yawDamp", x)
@@ -2470,7 +2481,7 @@ local function init()
    hdgCfg.vref = system.pLoad("cruiseKmh", 0) / 3.6
    steerCfg.law = system.pLoad("steerLaw", 1) == 2 and 2 or 1
    steerCfg.maxBank = system.pLoad("maxBank", 23)
-   steerCfg.yawDamp = system.pLoad("yawDamp", 10) / 10
+   steerCfg.yawDamp = math.min(system.pLoad("yawDamp", 5), YAWDAMPMAX) / 10
    
    flyingOutbound = false
    calibrating = false

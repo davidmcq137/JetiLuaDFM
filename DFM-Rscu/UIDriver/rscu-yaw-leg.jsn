@@ -4,7 +4,7 @@
  },
  "steps": [
   {
-   "log": "DFM-Rscu 0.6.1205a yaw damping, steering home into a light wind with the turn lag measured in Harry's 2026-12-05 logs (fixture rscu-yaw, SensorE DFM-Rscu/yaw): 10 m/s airspeed into 3 m/s of wind, 7 m/s over the ground; the nose (the Assist's Yaw) turns about 2 s after the bank. Harry's settings: Bank angle, Bank at full ail 25, delays 100 ms, GPS heading sensor. Run 1 without yaw damping (1204a): logged, it weaves. Run 2 with yaw damping 1.0 (the default): it must hold course. Coded by Claude Code with guidance from D. McQueeney"
+   "log": "DFM-Rscu yaw damping (0.6.1205a; default 0.5 from 1213a), steering home into a light wind with the turn lag measured in Harry's 2026-12-05 logs (fixture rscu-yaw, SensorE DFM-Rscu/yaw): 10 m/s airspeed into 3 m/s of wind, 7 m/s over the ground; the nose (the Assist's Yaw) turns about 2 s after the bank. Harry's settings: Bank angle, Bank at full ail 25, delays 100 ms, GPS heading sensor. Run 1 without yaw damping (1204a): logged, it weaves. Run 2 with yaw damping 0.5 (the default): it must hold course. Coded by Claude Code with guidance from D. McQueeney"
   },
   {
    "waitForm": true
@@ -46,7 +46,7 @@
   },
   {
    "expect": "Yaw damping",
-   "value": 10
+   "value": 5
   },
   {
    "set": "Steering",
@@ -187,7 +187,7 @@
    "waitAudio": "rescuemodeoff"
   },
   {
-   "log": "run 2: yaw damping 1.0"
+   "log": "run 2: yaw damping 0.5"
   },
   {
    "openForm": "DFM-Rscu"
@@ -206,7 +206,7 @@
   },
   {
    "set": "Yaw damping",
-   "value": 10
+   "value": 5
   },
   {
    "link": "<<<Back to main menu"
@@ -222,7 +222,7 @@
   },
   {
    "expectState": "rscuSteer.yawDamp",
-   "value": 1.0,
+   "value": 0.5,
    "tol": 0.001
   },
   {
@@ -264,9 +264,9 @@
    "sampleState": "sensorE.course",
    "angle": true,
    "for": "10s",
-   "as": "steady_10",
+   "as": "steady_5",
    "trace": 1000,
-   "maxSpread": 10
+   "maxSpread": 15
   },
   {
    "log": "knock the model 60 deg off course, give it 15 s, then trace 10 s"
@@ -283,9 +283,9 @@
    "sampleState": "sensorE.course",
    "angle": true,
    "for": "10s",
-   "as": "knock_10",
+   "as": "knock_5",
    "trace": 1000,
-   "maxSpread": 10
+   "maxSpread": 15
   },
   {
    "setInput": "SA",

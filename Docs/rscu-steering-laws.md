@@ -43,7 +43,8 @@ Assist flies it. The open-source packages work in the same layers:
 - **DFM-Rscu** develops that proof of concept, jointly with Harry. It
   computes the bearing to home from the GPS position, so any GPS sensor
   can be used. The bank law (0.6.1126a) replaced the curves, the linear
-  elevator came in 1204a, and yaw damping in 1205a.
+  elevator came in 1204a, and yaw damping in 1205a (gentler and limited
+  from 1213a).
 
 **The original curves.** The user extracted Harry's transmitter mixing
 curves from the JETI model file (JSON) he sent. They became Rscu's Amix and
@@ -90,10 +91,11 @@ matches the ±70 deg, roughly 15 s weave of the 1125b flights.
 
 ## 2. The four guidance laws
 
-Rscu (0.6.1205a, `DFM-Rscu/DFM-Rscu.lua`, `bankAileron`):
+Rscu (0.6.1213a, `DFM-Rscu/DFM-Rscu.lua`, `bankAileron`):
 
     tan(φ) = max(V_g, 3) · e / (τ g),   τ = 4 s
-    φ     -= k_yaw · ψ̇                 (yaw damping, k_yaw = 1.0 s)
+    φ     -= k_yaw · ψ̇                 (yaw damping, k_yaw = 0.5 s, at most 1.0;
+                                         the term is limited to ±10 deg)
 
 **ArduPlane L1** (`AP_L1_Control`). Lateral acceleration a, then
 φ = atan(a / (g cos θ)), clipped to the roll limit:
@@ -157,7 +159,10 @@ min and max airspeed settings.
 
 Harry's 2026-12-05 logs show the nose following the bank 2-2.5 s late into
 the wind (adverse yaw at low airspeed). The 1205a yaw damping deals with
-that by reducing the bank. A rudder coordinator would deal with the cause.
+that by reducing the bank. Its loop gain is about k_yaw · g / V_a, so it
+rises as the airspeed falls: in Harry's 2026-12-13 logs k_yaw = 1.0 rolled
+the model ±40 deg at 7-8 m/s but not at 12-13 m/s, and 0.5 did not roll
+it. 1213a therefore uses 0.5. A rudder coordinator would deal with the cause.
 The elevator calibration turn could supply the reference speed, because it
 records a steady nose rate at a known bank.
 
@@ -212,7 +217,7 @@ structure. Only A, B, C and D change from law to law:
 
 | Law | Memory ξ (A, B, C) | D, rows v₁ and v₂ over z = (e, s, V̄e, V̄s, ψ̇) |
 |---|---|---|
-| Rscu 1205a | none | v₁: (0, 0, 1/τ, 0, 0); v₂: (0, 0, 0, 0, −k_yaw); V_min = 3 m/s |
+| Rscu 1213a, without the ±10 deg limit | none | v₁: (0, 0, 1/τ, 0, 0); v₂: (0, 0, 0, 0, −k_yaw); V_min = 3 m/s |
 | ArduPlane L1 | none | v₁: (0, 0, 0, 2ω, 0), or 4πζ/P for steer-to-point; V_min = 0.1 m/s |
 | PX4 NPFG (heading part) | none | v₁: (0, p·V_a, 0, 0, 0), V_a fixed when there is no pitot |
 | INAV | three states (below) | v₂ from C ξ (the filtered PID) |
@@ -278,7 +283,8 @@ rescue leg, but not the turn back.
 
 In priority order. None is built.
 
-1. Wait for Harry's 1205a logs (yaw damping 0 vs 1.0 into the wind).
+1. Harry's next logs: yaw damping 0.5 vs 0 with his linked rudder mix, and
+   0.5 in slow flight.
 2. **Turn-direction lock** as INAV does it: a few lines, low risk. Today
    Rscu holds the turn only at the start of a rescue, and not at all when
    the turn direction is random.

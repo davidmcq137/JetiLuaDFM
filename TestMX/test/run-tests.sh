@@ -205,8 +205,11 @@ rp DFM-Rscu rscu-wind-leg rscu-wind
 # steering law must hold course; Harry's old setup is logged (it weaves)
 rp DFM-Rscu rscu-assist-leg rscu-assist
 # into a light wind with the 2 s turn lag of Harry's 2026-12-05 logs: without
-# yaw damping it weaves (logged), with 1.0 (0.6.1205a default) it holds course
+# yaw damping it weaves (logged), with 0.5 (0.6.1213a default) it holds course
 rp DFM-Rscu rscu-yaw-leg rscu-yaw
+# slow flight (Harry 2026-12-13): damping 1.0 rocks the model, held within the
+# 10 deg damping limit; 0.5 must keep the bank steady
+rp DFM-Rscu rscu-yaw-slow rscu-yaw-slow
 rp DFM-Path path-controls-test
 
 # DFM-Dial: min/max warnings across restarts ("restartApp"). Since 1.14 "no

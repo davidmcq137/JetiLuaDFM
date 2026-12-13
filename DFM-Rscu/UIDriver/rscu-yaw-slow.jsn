@@ -1,0 +1,389 @@
+{
+ "config": {
+  "stepGap": 200
+ },
+ "steps": [
+  {
+   "log": "DFM-Rscu 0.6.1213a yaw damping in slow flight, as Harry's 2026-12-13 log 12-30-05 (fixture rscu-yaw-slow, SensorE DFM-Rscu/yaw-slow): 7.5 m/s airspeed into 4 m/s of wind; the nose turns fast and 0.8 s after the bank, so strong damping rocks the model. Run 1 with yaw damping 1.0 (the most the menu allows): it rocks, but the 10 deg limit on the damping must keep the bank within +-10 (without it +-13 to 18). Run 2 with 0.5 (the default): the bank must stay steady and the course must hold. Coded by Claude Code with guidance from D. McQueeney"
+  },
+  {
+   "waitForm": true
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expectState": "rscu.zeroLat"
+  },
+  {
+   "setInput": "SA",
+   "value": -1
+  },
+  {
+   "link": "App Settings"
+  },
+  {
+   "waitSub": 10
+  },
+  {
+   "set": "Rescue mode switch",
+   "value": "SA"
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "link": "Rescue Settings"
+  },
+  {
+   "waitSub": 11
+  },
+  {
+   "expect": "Yaw damping",
+   "value": 5
+  },
+  {
+   "set": "Steering",
+   "value": "Bank angle"
+  },
+  {
+   "set": "Bank at full ail (deg)",
+   "value": 25
+  },
+  {
+   "set": "Ail ctl delay/avg (ms)",
+   "value": 100
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "key": "KEY_ESC"
+  },
+  {
+   "waitClosed": true
+  },
+  {
+   "expectState": "rscuSteer.law",
+   "value": 1
+  },
+  {
+   "expectState": "rscuSteer.maxBank",
+   "value": 25
+  },
+  {
+   "log": "run 1: yaw damping 1.0, rocks within the limit"
+  },
+  {
+   "openForm": "DFM-Rscu"
+  },
+  {
+   "waitForm": true
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "link": "Rescue Settings"
+  },
+  {
+   "waitSub": 11
+  },
+  {
+   "set": "Yaw damping",
+   "value": 10
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "key": "KEY_ESC"
+  },
+  {
+   "waitClosed": true
+  },
+  {
+   "expectState": "rscuSteer.yawDamp",
+   "value": 1.0,
+   "tol": 0.001
+  },
+  {
+   "sensorVars": {
+    "xp": 0,
+    "yp": 1000,
+    "heading": 0,
+    "pitch": 0,
+    "r1": 0,
+    "r2": 0
+   }
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "setInput": "SA",
+   "value": 1
+  },
+  {
+   "waitAudio": "rthenabled"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "log": "the Yaw sensor gives Rscu the nose's turn rate"
+  },
+  {
+   "expectState": "rscuSteer.yawRate"
+  },
+  {
+   "wait": 20000
+  },
+  {
+   "log": "25 s after the turn for home: course over ground (GPS Heading) for 10 s; home is 259 deg"
+  },
+  {
+   "sampleState": "sensorE.course",
+   "angle": true,
+   "for": "10s",
+   "as": "steady_10",
+   "trace": 1000
+  },
+  {
+   "sampleState": "sensorE.pitch",
+   "for": "10s",
+   "as": "bank_steady_10",
+   "trace": 1000,
+   "maxSpread": 20
+  },
+  {
+   "log": "knock the model 60 deg off course, give it 15 s, then trace 10 s"
+  },
+  {
+   "sensorVars": {
+    "heading": 240
+   }
+  },
+  {
+   "wait": 15000
+  },
+  {
+   "sampleState": "sensorE.course",
+   "angle": true,
+   "for": "10s",
+   "as": "knock_10",
+   "trace": 1000
+  },
+  {
+   "sampleState": "sensorE.pitch",
+   "for": "10s",
+   "as": "bank_knock_10",
+   "trace": 1000,
+   "maxSpread": 20
+  },
+  {
+   "setInput": "SA",
+   "value": -1
+  },
+  {
+   "waitAudio": "rescuemodeoff"
+  },
+  {
+   "log": "run 2: yaw damping 0.5"
+  },
+  {
+   "openForm": "DFM-Rscu"
+  },
+  {
+   "waitForm": true
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "link": "Rescue Settings"
+  },
+  {
+   "waitSub": 11
+  },
+  {
+   "set": "Yaw damping",
+   "value": 5
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "key": "KEY_ESC"
+  },
+  {
+   "waitClosed": true
+  },
+  {
+   "expectState": "rscuSteer.yawDamp",
+   "value": 0.5,
+   "tol": 0.001
+  },
+  {
+   "sensorVars": {
+    "xp": 0,
+    "yp": 1000,
+    "heading": 0,
+    "pitch": 0,
+    "r1": 0,
+    "r2": 0
+   }
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "setInput": "SA",
+   "value": 1
+  },
+  {
+   "waitAudio": "rthenabled"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "log": "the Yaw sensor gives Rscu the nose's turn rate"
+  },
+  {
+   "expectState": "rscuSteer.yawRate"
+  },
+  {
+   "wait": 20000
+  },
+  {
+   "log": "25 s after the turn for home: course over ground (GPS Heading) for 10 s; home is 259 deg"
+  },
+  {
+   "sampleState": "sensorE.course",
+   "angle": true,
+   "for": "10s",
+   "as": "steady_5",
+   "trace": 1000,
+   "maxSpread": 10
+  },
+  {
+   "sampleState": "sensorE.pitch",
+   "for": "10s",
+   "as": "bank_steady_5",
+   "trace": 1000,
+   "maxSpread": 6
+  },
+  {
+   "log": "knock the model 60 deg off course, give it 15 s, then trace 10 s"
+  },
+  {
+   "sensorVars": {
+    "heading": 240
+   }
+  },
+  {
+   "wait": 15000
+  },
+  {
+   "sampleState": "sensorE.course",
+   "angle": true,
+   "for": "10s",
+   "as": "knock_5",
+   "trace": 1000,
+   "maxSpread": 10
+  },
+  {
+   "sampleState": "sensorE.pitch",
+   "for": "10s",
+   "as": "bank_knock_5",
+   "trace": 1000,
+   "maxSpread": 6
+  },
+  {
+   "setInput": "SA",
+   "value": -1
+  },
+  {
+   "waitAudio": "rescuemodeoff"
+  },
+  {
+   "log": "put the settings back"
+  },
+  {
+   "openForm": "DFM-Rscu"
+  },
+  {
+   "waitForm": true
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "link": "Rescue Settings"
+  },
+  {
+   "waitSub": 11
+  },
+  {
+   "restore": "Steering"
+  },
+  {
+   "restore": "Bank at full ail (deg)"
+  },
+  {
+   "restore": "Ail ctl delay/avg (ms)"
+  },
+  {
+   "restore": "Yaw damping"
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "link": "App Settings"
+  },
+  {
+   "waitSub": 10
+  },
+  {
+   "restore": "Rescue mode switch"
+  },
+  {
+   "link": "<<<Back to main menu"
+  },
+  {
+   "waitSub": 1
+  },
+  {
+   "key": "KEY_ESC"
+  },
+  {
+   "waitClosed": true
+  },
+  {
+   "clearInput": true
+  },
+  {
+   "log": "DFM-Rscu slow-flight yaw damping test finished"
+  }
+ ]
+}
