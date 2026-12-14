@@ -30,6 +30,9 @@
        (/Apps/DFM-BLE/Audio/), queued.
        type 2: the maneuver being flown. In: place (1-127), figure code,
        name (ASCII, at most 30 bytes); out: FF. Logged (see below).
+       type 3: system.vibration(leftRight, vibrationProfile), data = its
+       two arguments, one byte each: 0 false (left stick) or 1 true
+       (right); the profile as in the Lua API, passed on unchecked.
        Other types are ignored, so the iOS app can add some ahead of us.
 
    Derived from DFM-HUD (serial set-up, sensor list, GPIO control).
@@ -62,6 +65,8 @@
      0.19 board power on gpio 8 on a DS-24 II (7 on other transmitters)
      0.20 "ESP32 power" on/off in the menu instead of cycling the power;
           on at every start, off when the app exits
+     0.21 the iOS app can shake a stick (FromPhone type 3), with the
+          arguments of system.vibration
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -71,13 +76,14 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.20"
+local appVersion = "0.21"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
 local CMD_FROM_PHONE = 0x30 -- ESP32 to TX
 local PHONE_PLAY = 1        -- FromPhone type: play a file
 local PHONE_MANEUVER = 2    -- FromPhone type: the maneuver being flown
+local PHONE_VIBRATE = 3     -- FromPhone type: system.vibration's arguments
 local DEBUG_PHONE = false   -- true: print every message from the phone, in hex
 local FILE_DIR = "/Apps/DFM-BLE/Audio/" -- the sound files, as in the other DFM apps
 local MAX_PHONE_FRAME = 7 + 33    -- a type byte and 32 bytes of data
@@ -638,6 +644,12 @@ local function handlePhone(msg)
 	 maneuver.name = data:sub(3):gsub("[^%w%._%- ]", "")
 	 print(string.format("%s: maneuver %d, figure %d \"%s\"", appName, place,
 			     figure, maneuver.name))
+      end
+   elseif kind == PHONE_VIBRATE then
+      local right, profile = data:byte(1), data:byte(2)
+      if profile then
+	 print(string.format("%s: vibration %s, %d", appName, right ~= 0, profile))
+	 system.vibration(right ~= 0, profile)
       end
    end
 end
