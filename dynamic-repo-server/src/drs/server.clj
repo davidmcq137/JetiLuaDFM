@@ -58,6 +58,13 @@
   (-> (ring-resp/resource-response "common/privacy.html")
       (ring-resp/content-type "text/html; charset=utf-8")))
 
+(defn quick-start
+  "JAFO's quick start guide, built in the jafo repo (tools/guide/build.py
+  --site). Its images are under /common/quick-start/img/."
+  [request]
+  (-> (ring-resp/resource-response "common/quick-start/index.html")
+      (ring-resp/content-type "text/html; charset=utf-8")))
+
 (defn maps-app
   [request]
   {:status  200
@@ -523,6 +530,7 @@
         "staticmap"       #'get-static-map
         "app/"            {[:appname] {true (bidi/tag #'do-app-file :app-file)}}
         "privacy"         {"" #'privacy, "/" #'privacy}
+        "quick-start"     {"" #'quick-start, "/" #'quick-start}
         "common/"         (bring/resources {:prefix "common/"})
         "staticrepo/"     {[:reponame "/Apps.json"]
                            {true (bidi/tag #'do-static-repo-apps-json :sr-apps-json)}}

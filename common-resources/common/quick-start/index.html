@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!-- JAFO's quick start guide, served at /quick-start. Made by the jafo repo's
+     tools/guide/build.py --site from its docs/getting-started.md: change it
+     there and rebuild, not here.
+     Coded by Claude Code with guidance from D. McQueeney -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Getting started with JAFO</title>
+<style>
+/* VOICE: a field checklist, plain and practical.
+   IDEA: a printed quick-start card from a flight box.
+   PICTURE: the screens themselves, beside the steps they show.
+   COLOUR and TYPE: JAFO's cap yellow on warm paper; Barlow Semi Condensed + Inter.
+   LAYOUT: one reading column, numbered sections, two parts. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6f5ef,#121210);--surface:light-dark(#fff,#1b1b18);--fg:light-dark(#1d1c17,#ecebe4);
+  --muted:light-dark(#5f5c50,#a9a698);--line:light-dark(#dddacb,#34332c);--yellow:#F5D10D;
+  --note-bg:light-dark(#fbf5d2,#26240f);--link:light-dark(#7a6300,#F5D10D);
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 var(--body);overflow-x:clip}
+.page{max-width:46rem;margin:0 auto;padding:2.5rem max(16px,4vw) 4rem}
+header{display:flex;gap:1.25rem;align-items:center;padding-bottom:1.5rem;border-bottom:1px solid var(--line)}
+header img{width:72px;height:72px;border-radius:18px;flex:none}
+h1{font:700 2.3rem/1.05 var(--display);margin:0;text-wrap:balance;letter-spacing:.01em}
+.lede{margin:.35rem 0 0;color:var(--muted)}
+nav.scroll{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.25rem 0 0}
+nav.scroll a{flex:none;padding:.45rem .9rem;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--fg);text-decoration:none;font-weight:500;min-height:44px;display:inline-flex;align-items:center}
+nav.scroll a:focus-visible,a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+h2.part{font:700 1.9rem/1.1 var(--display);margin:3rem 0 .25rem;padding-top:1.5rem;border-top:4px solid var(--yellow)}
+h3{font:700 1.35rem/1.25 var(--display);margin:2.25rem 0 .5rem;display:flex;align-items:center;gap:.75rem;letter-spacing:.01em}
+h3 .num{flex:none;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--yellow);color:#1d1c17;display:inline-grid;place-items:center;font-size:1.1rem}
+p{margin:0 0 .8rem}
+ul,ol{margin:0 0 .9rem;padding-left:1.3rem}li{margin:.25rem 0}
+a{color:var(--link)}
+code{font-size:.9em;overflow-wrap:anywhere}
+.needs{display:grid;gap:.25rem;margin:1.25rem 0;padding:1rem 1.25rem;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.needs strong{font:600 .85rem/1.4 var(--body);color:var(--muted)}
+.needs ul{margin:0}
+.note{background:var(--note-bg);border-radius:8px;padding:.75rem 1rem;margin:0 0 .9rem}
+.note p:last-child{margin:0}
+figure{margin:1rem 0 1.5rem}
+figure img{display:block;width:auto;max-width:100%;max-height:640px;height:auto;border-radius:10px;border:1px solid var(--line);background:#000}
+figure.narrow img{max-width:20rem}
+figcaption{font-size:.85rem;color:var(--muted);margin-top:.45rem}
+table{width:100%;border-collapse:collapse;margin:.5rem 0 1rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:.6rem .8rem;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:.9rem;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+hr{border:0;margin:2.5rem 0 0}
+footer.site{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.95rem}footer.site a{color:var(--link)}
+@media(max-width:600px){h1{font-size:1.8rem}header img{width:56px;height:56px}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px .8rem;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-6.5em;font-weight:600}.stack td:empty{display:none}}
+</style></head><body>
+<div class="page">
+  <header>
+    <img src="/common/quick-start/img/icon.png" alt="JAFO's icon: a yellow cap inside an instrument dial">
+    <div>
+      <h1>Getting started with JAFO</h1>
+      <p class="lede">For iPhone, iPad and Android. Part 1 is for every pilot; Part 2 only if you have ActiveLook glasses.</p>
+    </div>
+  </header>
+  <nav class="scroll"><a href="#part-1-everyone">Part 1: everyone</a><a href="#part-2-glasses">Part 2: glasses</a><a href="#updates-and-feedback">Updates and feedback</a></nav>
+<h2 class="part" id="part-1-everyone">Part 1: everyone</h2>
+<p><b>About ten minutes, most of it the first download.</b></p>
+<div class="needs"><strong>You'll need</strong><ul><li>An iPhone or iPad (iOS 17 or newer), or an Android tablet or phone (Android 12 or newer). JAFO is happiest on an iPad or tablet on the flight box; a phone works.</li><li>For live telemetry: your JETI transmitter with Bluetooth. Without one, you can look around with a demo flight.</li></ul></div>
+<h3><span class="num">1</span>Install JAFO</h3>
+<p><b>iPhone or iPad (test copy, through TestFlight):</b> install Apple's free <b>TestFlight</b> app from the App Store. Then open the invitation I sent you <b>on the iPhone or iPad</b> and tap <b>Accept</b>, then <b>Install</b> in TestFlight.</p>
+<p><b>Android (test copy, through Google Play):</b> open the invitation link I sent you <b>on the Android device</b> and tap <b>Accept invite</b> (it may say <b>Become a tester</b>), then <b>download it on Google Play</b> and <b>Install</b>. If Google Play can't find it yet, wait a few minutes: a new tester takes a while to reach Google's servers.</p>
+<div class="note"><p>If an invitation doesn't work, the account is usually the reason: TestFlight's must go to the Apple ID the App Store uses, Google Play's to the Google account the Play Store uses (your picture at the top right of either store).</p></div>
+<p>JAFO's icon is the yellow cap in a dial.</p>
+<h3><span class="num">2</span>Find your way around</h3>
+<p>Two things are on every screen:</p>
+<ul><li><b>The status strip</b> at the top: <b>TX</b>, <b>Glasses</b> and the <b>model</b>, each with a mark. A green dot is all right, grey is not connected, an amber square is a warning (a sensor your gauges use has gone quiet, or a battery is low), a red diamond is a link that was up and is lost. <b>Tap the strip</b> for Status: each link, what's wrong and what to do, and the live telemetry.</li><li><b>Four places</b>: <b>Home</b>, <b>Glasses</b>, <b>Flight</b> and <b>Library</b> (tabs at the bottom on iPhone, at the top on iPad; four buttons under the strip on Android).</li></ul>
+<table class="stack"><thead><tr><th>Place</th><th>What's there</th></tr></thead><tbody><tr><td><b>Home</b></td><td>Your TX, the demo flight, a card for the glasses and one for the Flight screen, the timers, the speed announcer, today's passes</td></tr><tr><td><b>Glasses</b></td><td>Everything for ActiveLook glasses (Part 2), and the switch for voice commands (section 10)</td></tr><tr><td><b>Flight</b></td><td>The screen to fly with: the field's map and, beside it, the side view, the timers, the speed dials or an instrument panel</td></tr><tr><td><b>Library</b></td><td>Fields and panels from the website, units, variables, your extensions and turbines, flights to replay, passes</td></tr></tbody></table>
+<p>JAFO opens where you last left it, so once you're set up it opens straight on the Flight screen.</p>
+<figure><img src="/common/quick-start/img/gs-home.jpg" alt="Home with nothing connected: the TX card, the demo flight, glasses, passes and the Flight screen." loading="lazy"><figcaption>Home with nothing connected: the TX card, the demo flight, glasses, passes and the Flight screen.</figcaption></figure>
+<p><b>The ⓘ beside a heading</b> explains that section: what it does and the choices in it. Tap it whenever a setting isn't obvious; the screens themselves stay short.</p>
+<h3><span class="num">3</span>No TX to hand? Watch the demo</h3>
+<p>On Home, tap <b>Watch a demo flight</b> and choose the first one, a small electric pattern plane at Black Dirt Squadron, New York (the others are jets, with far more telemetry). The recorded flight plays on the Flight screen: the aircraft moving on the field's map, the same flight seen from the side beside it (the side view, with speed and height tapes), and a small box showing what glasses would show (drag it anywhere; tap it to hide it, tap the glasses mark to bring it back). The bar at the top says <b>Demo flight</b> with <b>Stop</b>, which takes you back to Home.</p>
+<figure><img src="/common/quick-start/img/gs-demo.jpg" alt="The demo flight on an iPad: the map above, the side view below with its speed and height tapes, the glasses preview bottom right, and the replay controls." loading="lazy"><figcaption>The demo flight on an iPad: the map above, the side view below with its speed and height tapes, the glasses preview bottom right, and the replay controls.</figcaption></figure>
+<p>The second demo, a Reaction 54 turbine at the same field, has a full tank down to 3 % and an airspeed sensor: the one to watch the timers and the speed announcer with (sections 7 and 8). Messages the TX showed during the flight appear on the line under the controls, as "TX log:".</p>
+<p>With a TX connected the demo is still offered, at the bottom of Home; while it plays, the TX's telemetry is set aside.</p>
+<h3><span class="num">4</span>Connect your TX</h3>
+<ol><li><b>Free the TX's Bluetooth.</b> It talks to one device at a time: close JETI Studio Mobile, and JAFO on any other phone or tablet.</li><li>Switch the TX on, and on Home tap <b>Connect your TX</b>.</li><li>The first time, JAFO asks to use <b>Bluetooth</b> (iPhone and iPad) or <b>nearby devices</b> (Android, the same thing): tap <b>Allow</b>. It's for the TX and glasses; JAFO doesn't use your location.</li><li>Status opens and lists what it finds (our bench TX is called DFM-BLE). Tap your TX. JAFO connects, reads the model, and the live telemetry appears, each value with a mark: green while it arrives.</li></ol>
+<figure><img src="/common/quick-start/img/gs-status.jpg" alt="Status, opened from the strip: each link, then the live telemetry, a green mark beside each value that is arriving." loading="lazy"><figcaption>Status, opened from the strip: each link, then the live telemetry, a green mark beside each value that is arriving.</figcaption></figure>
+<p>JAFO remembers the TX: next time it reconnects by itself when you open it, and again if the link drops (out of range, or the TX switched off and on). <b>Disconnect</b> makes it forget.</p>
+<p><b>Everything you set up belongs to the model the TX reports</b> (its pages, panel and gauge links), so switching models on the TX switches JAFO too. When the TX reports a model JAFO hasn't seen, Home offers <b>Copy the setup of…</b> another model, or <b>Start empty</b>.</p>
+<h3><span class="num">5</span>Your field</h3>
+<p>On the <b>Flight</b> screen the bar at the top has two menus: the <b>field</b> (a map mark and its name) and the <b>panel</b>.</p>
+<figure><img src="/common/quick-start/img/gs-flight.jpg" alt="The Flight screen during a simulated flight: Stop at the top left, the field and panel menus in the bar, the sliders below." loading="lazy"><figcaption>The Flight screen during a simulated flight: Stop at the top left, the field and panel menus in the bar, the sliders below.</figcaption></figure>
+<p>JAFO picks the field nearest the aircraft's GPS by itself. If there is none, the map's place says so (and how far the nearest of yours is), with two ways out:</p>
+<ul><li><b>Get one from the website:</b> fields drawn on jetiluadfm.app (runway, no-fly zones, pictures). It opens the fields list right there on the Flight screen (the same as Library's <b>Map and fields</b>): type your website address under <b>Repository</b>, or scan its QR code, and download.</li><li><b>New field here</b>, made on the spot with no mobile signal: stand where you fly from and <b>Take A</b>; walk at least 5 m to your right along the runway and <b>Take B</b>; <b>Save</b>. JAFO draws a 200 x 10 m runway in front of you. Later, with signal, <b>Pictures</b> on the field in Library's Map and fields adds aerial pictures.</li></ul>
+<p>The field menu also lists your fields and two demo fields to look at.</p>
+<h3><span class="num">6</span>Beside the map: side view, timers, speed dials or a panel</h3>
+<p>The <b>panel</b> menu (the second menu in the bar) chooses what is shown beside the map: <b>No panel</b>, <b>Side view</b>, <b>Timers</b>, <b>Speed announcer</b>, or one of your instrument panels. Each has its settings just under it in the menu. You can also say "JAFO display side view", "… timers", "… speed" or "… none" (section 10).</p>
+<p>By default it's the <b>side view</b>: the flight seen flat from where you stand, the aircraft straight below its place on the map, with its height, the runway, a fading trail, and a speed tape on the left and a height tape on the right. Nothing to set up: it uses your GPS's speed and height. <b>Gauge links</b>, in the panel menu (or on Home's "On the Flight screen" card), lets you pick other values for its speed and height.</p>
+<p><b>An instrument panel instead:</b> the same menu lists your own panels and the demo panels. <b>Choose by picture…</b> shows them as thumbnails. <i>(Android: the menu is a list, no pictures yet.)</i> Your panels are made on the jetiluadfm.app website and come in the same way as fields: <b>Get panels from the website</b> opens Library's <b>Instrument panels</b>. Then tell the panel which sensor drives each gauge with <b>Gauge links</b>: each gauge has a menu of your TX's values. Turn on <b>Test the gauges</b> to sweep them without the engine running. The demo panels come linked to the simulated flight; once you link one yourself, your links are kept for this model.</p>
+<figure><img src="/common/quick-start/img/gs-links.jpg" alt="Gauge links for a demo panel: the panel live at the top, Test the gauges, then each gauge&#x27;s value." loading="lazy"><figcaption>Gauge links for a demo panel: the panel live at the top, Test the gauges, then each gauge&#x27;s value.</figcaption></figure>
+<h3><span class="num">7</span>Timers and fuel</h3>
+<p><b>Timers</b> in the panel menu shows a flight timer (blue, counting up from take-off) beside the time to empty (red, counting down), with a fuel bar under them.</p>
+<ul><li><b>The flight timer</b> starts by itself at take-off and stops once the model has been idle and slow for 10 s. Or give it a TX switch to start and stop it (with DFM-BLE on the TX).</li><li><b>Time to empty</b> starts when the fuel is down to 50 %: from how fast the first half went, it counts down to empty. Under the bingo time (a minute before empty, unless you change it) the fuel bar turns red, and it blinks under 10 %.</li><li><b>Fuel</b> is found by itself from the telemetry ("Fuel remaining" and the like; for a battery, mAh used with its capacity). <b>Timer settings</b> lets you choose it, the RPM value, whether it counts what's left or what's used, bingo, and how often the time is called.</li><li><b>Spoken:</b> take-off, the flight time every minute, "Bingo fuel" and empty, on the phone or tablet (or in your headset).</li><li><b>The taxi tank:</b> say "JAFO fuel reset" when you top up before take-off; without it the fuel reads a little low, which errs on the safe side.</li></ul>
+<p>Home shows the timers in one line, and the glasses can show them too: the three values (flight time, time to empty, fuel) are offered like any telemetry value, under a sensor called <b>JAFO</b>.</p>
+<h3><span class="num">8</span>The speed announcer</h3>
+<p>JAFO can call out your airspeed, as the DFM-SpdA app does on the TX (use one or the other, not both). It needs an <b>airspeed sensor</b> (a pitot): GPS speed is over the ground, so with any wind the calls near the stall would be wrong.</p>
+<p><b>Speed announcer settings</b> (in the panel menu, under Speed announcer), for each model:</p>
+<ul><li><b>Speed value:</b> your airspeed sensor, and a calibration % if it reads high or low.</li><li><b>Speeds</b>, in your speed unit: <b>Vref</b> (your approach speed), <b>Vs0</b> (the stall) and <b>Vne</b> (never exceed).</li><li><b>Height warning:</b> "Height warning" when the model climbs above it. It starts at 700 ft with heights in feet (the US limit away from full-size airports) or 120 m (Europe's); empty for none.</li><li><b>Stick shaker:</b> Off, Left stick or Right stick.</li><li><b>Callouts:</b> the gaps between them, and Short (the number alone).</li><li><b>On and off:</b> a 3-position TX switch (down off, middle automatic, up every few seconds), or none: always on. Or say "JAFO speed off", "… on" or "… continuous".</li></ul>
+<p>What you hear: nothing while taxiing; "Airspeed alive" as the model speeds up; then the speed, more often when it changes and less when it's steady; below Vref every 2 seconds, the number alone, for the landing. "Stall warning" at or below Vs0 (once the model has been above Vref), "Overspeed" above Vne. When it starts for a model it says "Stall warning set to 45 mph", so you know what's set.</p>
+<p><b>The stick shaker:</b> with the stall warning (four short pulses), overspeed (three) and the height warning (one long one) the TX shakes a stick, as DFM-SpdA does. That works only with DFM-BLE on the TX and JAFO's Bluetooth board; a TX's own Bluetooth can't pass it on yet.</p>
+<p><b>The dials:</b> <b>Speed announcer</b> in the panel menu shows two round dials.</p>
+<ul><li><b>Airspeed</b> on the left, like a full-size one: a white arc from Vs0 to Vref, green from Vref to Vne, a red line at Vne. An orange bug marks the last speed called, and the orange band around it shows how far the speed must move for the next call. Below Vref an arc shows where the speed will be in 3 seconds.</li><li><b>Height</b> on the right, above the field, with the climb rate, an arc showing where it will be in 3 seconds, red marks at 400 and 700 ft (or 120 m) and a red line at your height warning.</li><li><b>Fuel</b> between them, from the timers.</li><li>Under them: the mode ("Callouts: automatic"), Vs0, Vref, Vne and the last speed called.</li></ul>
+<h3><span class="num">9</span>Fly</h3>
+<p>Tap <b>Fly</b> on Home (or just open Flight). The map follows the aircraft with its trail, and the side view (or your panel) moves with it. Drag the bar between them to share the screen; double-tap it to go back to the automatic split. The button at the right of the top bar resets the map's zoom.</p>
+<p><b>No-fly warnings:</b> JAFO says "No-fly zone" when the model enters one, "Leaving no-fly zone" when it's out again, and "No-fly zone ahead" when it's about to enter one, and the TX shakes the left stick on entering (with DFM-BLE and JAFO's board). <b>Map settings…</b> in the field menu turns them on and off, sets how far ahead to look, and can give them a switch to silence them.</p>
+<p><b>The ribbon:</b> the field menu's first item draws the whole flight on the map, kept until the next take-off, so after landing you can see where you went; a red outline marks where the model was in a no-fly zone. <b>Map settings…</b> colours it by height, speed or any value (orange low to cyan high, with a legend), or by stretches you mark with a TX switch or "JAFO ribbon mark" (each mark is a numbered white dot on the ribbon, whatever its colour: 0 where it starts, your first mark 1), and can show only the last few minutes.</p>
+<p><b>The sticks box:</b> the small mark of two sticks opens a box showing the TX's two sticks live (with DFM-BLE on the TX), for a helper or instructor to see what the pilot is doing. Drag it anywhere; tap it to hide it again, leaving the mark.</p>
+<h3><span class="num">10</span>Talk to JAFO: voice commands</h3>
+<p>On the <b>Glasses</b> screen (you don't need glasses for this), turn on <b>Voice commands</b>. JAFO then listens all the time for its name, so you can keep your hands on the sticks: say <b>"JAFO"</b>, then a category, then a command, and it answers out loud.</p>
+<table class="stack"><thead><tr><th>Category</th><th>Commands</th></tr></thead><tbody><tr><td><b>fuel</b></td><td>level, time left, reset</td></tr><tr><td><b>timer</b></td><td>flight time, start, stop, reset</td></tr><tr><td><b>page</b></td><td>next, previous, one to nine (the glasses' pages)</td></tr><tr><td><b>glasses</b></td><td>brighter, dimmer, off, on (off blanks the screen)</td></tr><tr><td><b>display</b></td><td>side view, timers, speed, none (beside the map)</td></tr><tr><td><b>map</b></td><td>reset zoom, warnings on, warnings off</td></tr><tr><td><b>ribbon</b></td><td>on, off, height, speed, plain, stretches, mark, whole flight, last 1, 2, 5 or 10 minutes</td></tr><tr><td><b>maneuver</b></td><td>start, complete, next, clear (Part 2)</td></tr><tr><td><b>speed</b></td><td>on, off, continuous</td></tr><tr><td><b>sensor</b></td><td>height, speed</td></tr></tbody></table>
+<p>"JAFO help" names the categories; "JAFO fuel help" (or "JAFO fuel" and a pause) lists a category's commands. Anything else is ignored.</p>
+<p>A Bluetooth headset works best at the field: JAFO listens through its microphone and speaks in it. <b>iPhone and iPad:</b> recognition happens on the device, which needs the system's Dictation turned on (Settings › General › Keyboard). <b>Android:</b> JAFO listens only while it is on the screen.</p>
+<h3><span class="num">11</span>When something is wrong</h3>
+<p>Look at the strip first: the mark that isn't green tells you which link. Tap it: Status says what's wrong in a sentence (for a quiet sensor, which one and where it's used) and what to do. The device's own battery shows there too, amber at 15 % or below.</p>
+<h3 id="also-in-library">Also in Library</h3>
+<ul><li><b>Units:</b> your units for speed, height, distance, thrust and so on, used by panels, glasses and the announcers alike.</li><li><b>Variables:</b> your own values from formulas (say, fuel used from a flow), usable like any telemetry value: the glasses find them under a sensor called <b>Variables</b>.</li><li><b>Your extensions:</b> text tables for turbine status codes and the like, and <b>Turbines</b>: static thrust from RPM for 29 turbines built in (JetCat, Merlin, Xicoy, KingTech), or your own; a formula's <code>thrust('JetcatP300RX', RPM)</code> puts it in a variable.</li><li><b>Flights:</b> replay a recorded flight log, or <b>Fly a simulated circuit</b> at any field (the glasses preview box shows there too). The Flight screen's <b>Simulate</b> button starts one at the field it shows.</li><li><b>Passes:</b> aerobatic passes kept from the Maneuver screen (Part 2).</li></ul>
+<hr>
+<h2 class="part" id="part-2-glasses">Part 2: glasses</h2>
+<p>For ActiveLook glasses (Engo 2, or the colour ENGO 3). The glasses also take one Bluetooth connection at a time: close ActiveLook's own app first.</p>
+<h3><span class="num">12</span>The three steps</h3>
+<p>Open <b>Glasses</b>. The first time it shows three steps, one live at a time.</p>
+<figure class="narrow"><img src="/common/quick-start/img/gs-glasses-steps.jpg" alt="The Glasses screen the first time: three steps, one live at a time." loading="lazy"><figcaption>The Glasses screen the first time: three steps, one live at a time.</figcaption></figure>
+<ol><li><b>Pair your glasses:</b> switch them on and tap <b>Pair with glasses</b>, then your pair in the list.</li><li><b>Prepare them:</b> one tap installs JAFO's fonts and logo in the glasses. You only do this once per pair; it takes a few seconds.</li><li><b>Choose what to show:</b> with the TX connected (or a demo playing), tick up to three values, in the order you want them, and tap <b>Show them</b>. They appear in the glasses as lines of text.</li></ol>
+<p>That's enough to fly. Then the steps fold into one line, "Glasses set up". With the screen off or JAFO in the background, the glasses keep going.</p>
+<h3><span class="num">13</span>The Glasses screen</h3>
+<p>From the top: the <b>preview</b> (what the glasses show now, the pixels they draw), <b>Pages</b> and <b>Showing</b> (which page is in the glasses), the pair's status and battery, then the settings: a low-battery warning, <b>Brightness</b> (or automatic), <b>Display position</b> (nudge the picture if an edge is hard to see), the glasses' config, and <b>Voice commands</b> (section 10).</p>
+<h3><span class="num">14</span>Pages</h3>
+<p>A model can have several pages; a switch on the TX can change between them (set up in DFM-BLE). Tap <b>Pages</b>, then <b>Add a page</b>.</p>
+<figure class="narrow"><img src="/common/quick-start/img/gs-addpage.jpg" alt="Add a page: examples drawn with your own values." loading="lazy"><figcaption>Add a page: examples drawn with your own values.</figcaption></figure>
+<ul><li><b>Start from an example:</b> Landing, Turbine, Electric, Soaring, Instructor (the TX's two sticks beside speed, height and receiver voltage, for teaching; it needs DFM-BLE on the TX), Map or Maneuver, drawn with your own values already filled in. A tap makes the page.</li><li><b>Or tick your own values</b> (up to four) and <b>Pick a look</b>: JAFO shows only the looks that hold that many, each drawn with your values.</li></ul>
+<p>In the page's editor, tap a part of the picture to change it: its value, its label, its scale, and <b>Gauge</b>, which offers only the gauges that fit that part. Besides your TX's values, the menus offer JAFO's own (flight time, time to empty, fuel, airspeed) and your variables. <b>Change the look</b> redraws the page in any of the others. Each gauge can have a <b>low</b> and a <b>high limit</b>: marked on its scale, and on colour glasses the value turns red past one. A low limit can wait until the value has first been above it (a turbine's EGT before it starts). A timer's limits are times, typed as "1:30".</p>
+<p>Anything a page still needs (a gauge with no value, a switch not seen) shows as an amber line under it, and in the strip.</p>
+<h3><span class="num">15</span>The Map and Maneuver pages</h3>
+<ul><li><b>Map:</b> the field, its runway and zones, and your aircraft with its tail, on the whole glasses screen.</li><li><b>Maneuver</b>, for aerobatics practice: the flight seen from the side at a fixed width, with the ideal figure (a loop, say) faint behind. A <b>start switch</b> on the TX (a control slot in DFM-BLE) draws your path over it for each pass; an optional second switch clears it. Set the figure, its size, the view's width and how far out you mean to fly; on colour glasses the path goes red where you flew too close and green where too far. The screen needs a field with a runway. No switch to spare? Say "JAFO maneuver start" and "… complete".</li></ul>
+<p>Each pass is kept: Home's <b>Passes</b> line and Library › <b>Passes</b> show the day's passes, each with its numbers against what you set, played back, and the day's others faint underneath for comparison. Passes are kept 30 days unless you keep one.</p>
+<h3><span class="num">16</span>A second pair</h3>
+<p>For a spotter or instructor: under <b>Second pair</b>, <b>Add a second pair</b>. It always shows the same page as the first. The strip shows both batteries.</p>
+<hr>
+<h3 id="updates-and-feedback">Updates and feedback</h3>
+<p>New test versions arrive through TestFlight or Google Play like any other update. This is an early copy. JAFO for Android follows the iPhone and iPad a step behind, so a few of its screens are plainer.</p>
+<p>Anything odd, confusing or missing: tell me what you did and what you saw. A screenshot helps (on most Android devices, press power and volume down together; on an iPhone, the side button and volume up).</p>
+<footer class="site"><a href="/">www.jetiluadfm.app</a> · <a href="/privacy">Privacy policy</a></footer>
+</div>
+<script>{new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}</script>
+</body></html>
