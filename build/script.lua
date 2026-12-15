@@ -38,6 +38,7 @@ local app_settings = {
   ['CTU-DFM']   = {no_lc = true},
   ['Glass']     = {no_lc = true},
   ['DFM-HUD']   = {no_lc = true},
+  ['DFM-BLE']   = {no_lc = true},  
   ['DFM-Rscu']   = {no_lc = true},
   ['DFM-Path']   = {no_lc = true}  
 }
