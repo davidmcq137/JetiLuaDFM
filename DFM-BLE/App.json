@@ -11,11 +11,13 @@
         652,
         653,
         3857,
-        3858
+        3858,
+        3866,
+        3867
     ],
     "id":0,
     "repo":"DFM",
-    "summary":{"en":"Drives Engo (ActiveLook) glasses as a head-up display. Needs ESP32 hardware in the transmitter. Also requires JAFO app on iOS and Android"},
+    "summary":{"en":"Sends the transmitter's telemetry over Bluetooth to the JAFO app (iOS and Android), which drives Engo (ActiveLook) glasses. Needs ESP32 hardware in the transmitter"},
     "name":{
         "en":"DFM-BLE"
     }
