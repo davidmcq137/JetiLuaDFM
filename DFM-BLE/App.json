@@ -1,0 +1,22 @@
+{
+    "author":"DFM",
+    "hw": [
+        674,
+        675,
+        676,
+        677,
+        678,
+        679,
+        680,
+        652,
+        653,
+        3857,
+        3858
+    ],
+    "id":0,
+    "repo":"DFM",
+    "summary":{"en":"Drives Engo (ActiveLook) glasses as a head-up display. Needs ESP32 hardware in the transmitter. Also requires JAFO app on iOS and Android"},
+    "name":{
+        "en":"DFM-BLE"
+    }
+}
