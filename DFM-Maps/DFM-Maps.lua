@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1130c"
+appInfo.version = "10.0.1201b"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -1288,7 +1288,11 @@ local function readField(F, i, forBrowser)
       print(appInfo.Name .. ": Failed to load image", i, F.images[i].file)
    else
       if system.getProperty("NativeDraw") == 1 then
-	 if not F.renderer[i] and not forBrowser then F.renderer[i] = lcd.renderer(fieldPNG[i]) end
+	 -- only the long ribbon draws into the image; if it is turned on
+	 -- later, loop() makes the renderers of the images already read
+	 if F.renderer[i] == nil and not forBrowser and variables.histMax > const.xOver then
+	    F.renderer[i] = lcd.renderer(fieldPNG[i]) or false -- false: don't retry
+	 end
 	 if not forBrowser and variables.triEnabled and variables.triColorMode ~= "Image" then
 	    F.needBackground = F.needBackground or {}
 	    F.needBackground[i] = true
@@ -1316,7 +1320,11 @@ local function setField(sname, noImages)
    
    fieldPNG={}
    imagesDropped = true
+   -- a renderer may keep its image alive, so drop those of every field: the
+   -- one just left (e.g. for the map browser) would hold its images in memory
+   for _, f in pairs(Fields) do f.renderer = nil end
    Field.renderer = {}
+   Field.needBackground = nil -- the images it was for are gone
    Field.centerGPS = {}
    
    local maxPreload = noImages and 0 or 1
@@ -4160,19 +4168,34 @@ local function graphScale(xx, yy)
    end
    
    -- if we have an image then scale factor comes from the image
-   -- check each image scale .. maxs and mins are precomputed
-   -- starting from most zoomed in image (the first one), stop
-   -- when the path fits within the window or at max image size
+   -- starting from most zoomed in image (the first one), zoom out
+   -- only when the point is off this image and a wider one shows it
    
    local oldImage = currentImage
    
    if currentImage then
-      if path.xmin < xminImg(currentImage) or
-	 path.xmax > xmaxImg(currentImage) or
-	 path.ymin < yminImg(currentImage) or
-	 path.ymax > ymaxImg(currentImage)
+      if xx < xminImg(currentImage) or
+	 xx > xmaxImg(currentImage) or
+	 yy < yminImg(currentImage) or
+	 yy > ymaxImg(currentImage)
       then
-	 currentImage = math.min(currentImage+1, maxImage)
+	 -- The images usually share their bottom edge (the website's align
+	 -- bottoms button), so no image shows a point behind it: zooming out
+	 -- for one used to end at the last image and stay there. Go straight
+	 -- to the first wider image that shows the point; if none does, stay
+	 -- here. The point must be 2 px inside the wider image's bottom edge,
+	 -- since the shared edges only agree to within rounding
+	 for j = currentImage + 1, #Field.images do
+	    -- same shift of origin as pngLoad() does when the image changes
+	    local dx, dy = gps2xy(Field.centerGPS[currentImage], Field.centerGPS[j])
+	    local xj, yj = xx - dx, yy - dy
+	    if xj >= xminImg(j) and xj <= xmaxImg(j) and yj <= ymaxImg(j) and
+	       yj >= yminImg(j) + 2 * Field.images[j].meters_per_pixel
+	    then
+	       currentImage = j
+	       break
+	    end
+	 end
       end
       
       if not fieldPNG[currentImage] or currentImage ~= oldImage then
@@ -4500,9 +4523,10 @@ local function mapPrint(...) --wWid, wHgt)
 		     FR:addPoint(0,0); FR:addPoint(w,0); FR:addPoint(w,h); FR:addPoint(0,h)
 		     FR:renderPolygon()
 		     FR:reset()
+		     Field.needBackground[i] = nil -- keep those with no renderer yet
 		  end
 	       end
-	       Field.needBackground = nil
+	       if not next(Field.needBackground) then Field.needBackground = nil end
 	    end
 	    lcd.drawImage(0,0,fieldPNG[currentImage])
 	 end
@@ -4883,12 +4907,14 @@ local function distHome()
    local xy0, xy1
    local lat00, lng00, coslatM
    local latM, lngM
-   -- compute x,y coords from the center of the most zoomed in image (Fields.images[1])
+   -- compute x,y coords from the center of the most zoomed in image in the field's
+   -- file (Field.home if that image was skipped, else Field.images[1])
    -- the compute distance from that point in the frame of the least zoomed in (largest) image
    
    if Field and Field.images and currentImage then
-      lat00 = Field.images[1].center.lat
-      lng00 = Field.images[1].center.lng
+      local home = Field.home or Field.images[1].center
+      lat00 = home.lat
+      lng00 = home.lng
       latM =  Field.images[#Field.images].center.lat
       lngM =  Field.images[#Field.images].center.lng
       coslatM = math.cos(math.rad(latM))
@@ -5404,6 +5430,15 @@ local function loop()
 	    Field.imagesToRead = Field.imagesToRead - 1
 	    Field.imagesReadTime = now + const.imageWait * 1000
 	 end
+      elseif Field.renderer and Field.images then
+	 -- images read while the ribbon was off have no renderer yet: make
+	 -- one per cycle
+	 for i = 1, #Field.images do
+	    if fieldPNG[i] and Field.renderer[i] == nil then
+	       Field.renderer[i] = lcd.renderer(fieldPNG[i]) or false
+	       break
+	    end
+	 end
       end
       updateRibbon()
    end
@@ -5698,6 +5733,26 @@ local function init()
       Screen.image_height_px = Screen.legacy_height_px
    end
    
+   -- DS-24 II maps: skip the half zoom levels (14.5.png, 15.5.png, 16.5.png)
+   -- and 17.png, as nearly every flight goes beyond it: start at 16. Each
+   -- level is a full screen image kept in memory, with its own ribbon drawn
+   -- into it. Old maps still have the files; they just aren't loaded
+   if Screen.image_width_px == Screen.dcds24_width_px then
+      for _, f in pairs(Fields) do
+	 local whole = {}
+	 for _, im in ipairs(f.images or {}) do
+	    if not string.find(im.file, "%.5%.png$") and
+	       not string.find(im.file, "/17%.png$") then
+	       whole[#whole+1] = im
+	    end
+	 end
+	 if #whole > 0 then
+	    f.home = f.images[1].center -- see distHome()
+	    f.images = whole
+	 end
+      end
+   end
+
    --print("Screen w,h:", Screen.image_width_px, Screen.image_height_px)
    -- for k,v in pairs(system.getTxTelemetry()) do
    --    print(k,v)
