@@ -425,13 +425,12 @@ local function norm(p)
    return table.concat(parts, "/")
 end
 
--- a file, not a folder: "path/." opens only for a folder
+-- a file, not a folder (a folder opens for reading on Linux, so ask C)
 local function isFile(path)
+   if C.fs.isdir(path) then return false end
    local f = rio.open(path, "rb")
    if not f then return false end
    f:close()
-   local d = rio.open(path .. "/.", "rb")
-   if d then d:close(); return false end
    return true
 end
 

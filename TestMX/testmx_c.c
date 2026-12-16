@@ -28,6 +28,9 @@
 #define TESTMX_EXPORT __declspec(dllexport)
 #else
 #define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE        /* mkdtemp */
+#endif
 #include <dirent.h>
 #include <errno.h>
 #include <sys/stat.h>
