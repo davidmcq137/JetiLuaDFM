@@ -25,7 +25,10 @@ bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 
 # the emulator profile sorts strings with en_US.UTF-8 collation, as the
 # emulator does; say whether this machine has it (a warning, not a failure)
-"$LUA" -e 'print("collation en_US.UTF-8: " .. (os.setlocale("en_US.UTF-8", "collate") and "available" or "MISSING, string order may differ from the emulator"))'
+# (the testmx program off glibc has its own copy of that order)
+"$LUA" -e 'local own = package.preload.testmx_c and require("testmx_c").collate("en_US.UTF-8")
+   print("collation en_US.UTF-8: " .. (own and "TestMitter'"'"'s copy of glibc'"'"'s order" or
+      os.setlocale("en_US.UTF-8", "collate") and "available" or "MISSING, string order may differ from the emulator"))'
 
 # the top-level app files are gitignored symlinks to the app folders. Links
 # made here are removed at the end, so the emulator's list (appset) stays
