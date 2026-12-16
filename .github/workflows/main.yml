@@ -14,9 +14,9 @@ jobs:
       DEPLOY: ${{ github.event_name == 'push' && (github.ref_name == 'beta' || github.ref_name == 'master') }}
     steps:
       - name: Checkout this repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Checkout lua_jeti repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Russell's fazzone/lua_jeti with the type() names fix in ltm.c
           # (his OK, 2026-11-22)
