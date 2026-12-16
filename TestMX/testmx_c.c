@@ -10,6 +10,7 @@
      px2m in float32, as measured).
    - ms():        monotonic wall clock, ms since the module loaded
    - sleep(ms):   sleep that many ms (paced mode)
+   - collate(n):  glibc's en_US.UTF-8 string order off glibc (testmx)
    - fs:          the folder calls TestMitter's file layers need (list,
                   isdir, mkdirp, mkdtemp, rmrun), so it runs without a
                   Unix shell (macOS, Windows)
@@ -273,6 +274,114 @@ static int l_sleep(lua_State *L) {
 }
 #endif
 
+/* ---- string collation (string < in Lua) ----
+
+   build-testmx.sh compiles Lua with -Dstrcoll=testmx_strcoll, so every
+   string comparison comes here. With glibc the host strcoll is used, as
+   before (the emulator's order is glibc's). Elsewhere (macOS, Windows),
+   collate("en_US.UTF-8") switches to the copy of glibc's order below and
+   collate("C") to byte order, so the emulator profile sorts the same on
+   every system. The .so build (build.sh) leaves strcoll alone.
+
+   Known difference: glibc lets punctuation right after a digit or '$'
+   count before case, in a way not modelled here; it only matters for
+   strings whose letters and digits are the same (fuzzed: 41 in 2,000,000
+   dense random pairs differ, 0 over all printable ASCII).
+*/
+#ifdef strcoll
+#undef strcoll
+int strcoll(const char *, const char *);
+int testmx_strcoll(const char *, const char *);
+#define TESTMX_OWN_STRCOLL 1
+#endif
+
+/* (-DTESTMX_FORCE_OWN_COLL: the copy on glibc too, to test it on Linux) */
+#if defined(TESTMX_OWN_STRCOLL) && (!defined(__GLIBC__) || defined(TESTMX_FORCE_OWN_COLL))
+
+/* glibc's en_US.UTF-8 order for ASCII, measured (glibc 2.31 and 2.39):
+   1. letters and digits, case ignored, digits before letters; '$' counts
+      too, before the digits; all other punctuation and controls ignored
+   2. case: lowercase before uppercase, at the first letter that differs
+   3. punctuation: position by position, each punctuation character by
+      its rank in PUNCT, any other character after all of them
+   Bytes >= 128 count in step 1 after the letters, by byte value (glibc
+   would sort accented letters with their base letter: not modelled). */
+static const char PUNCT[] =
+   "\x01\x02\x03\x04\x05\x06\x07\x08\x0e\x0f\x10\x11\x12\x13\x14\x15\x16"
+   "\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f\x7f\t\n\x0b\x0c\r !\"#%&'()*+,-./"
+   ":;<=>?@[\\]^_`{|}~";
+
+static int w1(unsigned char c) {        /* step 1 weight, 0 = ignored */
+   if (c == '$') return 1;
+   if (c >= '0' && c <= '9') return 2 + (c - '0');
+   if (c >= 'a' && c <= 'z') return 12 + (c - 'a');
+   if (c >= 'A' && c <= 'Z') return 12 + (c - 'A');
+   if (c >= 128) return 38 + (c - 128);
+   return 0;
+}
+
+static int w4(unsigned char c) {        /* step 3 weight */
+   const char *p = w1(c) ? NULL : strchr(PUNCT, c);
+   return p && c ? 1 + (int)(p - PUNCT) : 1000;
+}
+
+static int collEnUS(const unsigned char *a, const unsigned char *b) {
+   const unsigned char *x = a, *y = b;
+   int level;
+   for (level = 1; level <= 3; level++) {
+      x = a; y = b;
+      for (;;) {
+	 int wx = 0, wy = 0;
+	 if (level < 3) {
+	    while (*x && !w1(*x)) x++;
+	    while (*y && !w1(*y)) y++;
+	 }
+	 if (!*x || !*y) {
+	    if (*x || *y) return *x ? 1 : -1;
+	    break;
+	 }
+	 if (level == 1) { wx = w1(*x); wy = w1(*y); }
+	 else if (level == 2) { wx = (*x >= 'A' && *x <= 'Z'); wy = (*y >= 'A' && *y <= 'Z'); }
+	 else { wx = w4(*x); wy = w4(*y); }
+	 if (wx != wy) return wx < wy ? -1 : 1;
+	 x++; y++;
+      }
+   }
+   return 0;
+}
+
+static int collMode;     /* 0 host strcoll, 1 en_US (glibc's), 2 bytes */
+
+int testmx_strcoll(const char *a, const char *b) {
+   if (collMode == 1) return collEnUS((const unsigned char *)a, (const unsigned char *)b);
+   if (collMode == 2) return strcmp(a, b);
+   return strcoll(a, b);
+}
+
+/* collate(name) -> true if handled here, false to use os.setlocale */
+static int l_collate(lua_State *L) {
+   const char *n = luaL_checkstring(L, 1);
+   if (strcmp(n, "en_US.UTF-8") == 0) collMode = 1;
+   else if (strcmp(n, "C") == 0 || strcmp(n, "POSIX") == 0) collMode = 2;
+   else { collMode = 0; lua_pushboolean(L, 0); return 1; }
+   lua_pushboolean(L, 1);
+   return 1;
+}
+
+#else
+
+#ifdef TESTMX_OWN_STRCOLL
+int testmx_strcoll(const char *a, const char *b) { return strcoll(a, b); }
+#endif
+
+static int l_collate(lua_State *L) {
+   luaL_checkstring(L, 1);
+   lua_pushboolean(L, 0);
+   return 1;
+}
+
+#endif
+
 /* ---- folders, for TestMitter's file layers (no shell commands) ----
 
    fs.list(path)    -> {{name, isFolder, size}, ...}; {} if no such folder.
@@ -513,6 +622,8 @@ TESTMX_EXPORT int luaopen_testmx_c(lua_State *L) {
    lua_setfield(L, -2, "gps");
    luaL_newlib(L, fsfuncs);
    lua_setfield(L, -2, "fs");
+   lua_pushcfunction(L, l_collate);
+   lua_setfield(L, -2, "collate");
    lua_pushcfunction(L, l_ms);
    lua_setfield(L, -2, "ms");
    lua_pushcfunction(L, l_sleep);

@@ -388,6 +388,14 @@ do
    local cj = cmodule("cjson")
    -- JETI exposes encode and decode only
    json = {encode = cj.encode, decode = cj.decode}
+   -- JSON null is a NULL lightuserdata, which tostring prints the host C
+   -- library's way: "(nil)" with glibc (as the emulator), "0x0" on macOS,
+   -- zeros on Windows. Print it the emulator's way everywhere
+   local null, hostTostring = cj.decode("[null]")[1], tostring
+   _G.tostring = function(v)
+      if v == null and type(v) == "userdata" then return "userdata: (nil)" end
+      return hostTostring(v)
+   end
 end
 
 --------------------------------------------------------------------------------
@@ -1444,7 +1452,9 @@ function FW.setup(opts)
    counter0 = opts.counterStart or P.counterStart or 0
    wall0 = C.ms()
    FW.paced = opts.paced or false
-   if not ros.setlocale(P.collate, "collate") then
+   -- string < follows the collation. The testmx program off glibc has its
+   -- own copy of glibc's en_US.UTF-8 order (C.collate); otherwise the host's
+   if not (C.collate and C.collate(P.collate)) and not ros.setlocale(P.collate, "collate") then
       fwlog("can't set collation " .. P.collate .. "; string order may differ from the device")
    end
    if opts.model then props.Model = opts.model end
