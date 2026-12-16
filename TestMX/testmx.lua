@@ -82,16 +82,23 @@ local hostPrint, hostLoadfile, hostLoad = print, loadfile, load
 local fmt, floor = rstring.format, rmath.floor
 local pack, unpack = rtable.pack, rtable.unpack
 
-local HERE = (debug.getinfo(1, "S").source:match("^@(.*/)") or "./")
+local HERE = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
+local WINDOWS = package.config:sub(1, 1) == "\\"
 
-local C
-do
-   local open, err = package.loadlib(HERE .. "testmx_c.so", "luaopen_testmx_c")
+-- the C helpers and Lua CJSON: built into the testmx program
+-- (build-testmx.sh), or from testmx_c.so (build.sh) for a desktop Lua
+local function cmodule(name)
+   if package.preload[name] then return package.preload[name](name) end
+   local lib = HERE .. (WINDOWS and "testmx_c.dll" or "testmx_c.so")
+   local open, err = package.loadlib(lib, "luaopen_" .. name)
    if not open then
-      error("TestMitter: can't load " .. HERE .. "testmx_c.so (run TestMX/build.sh): " .. tostring(err))
+      error("TestMitter: can't load " .. name .. " from " .. lib ..
+	    " (run TestMX/build.sh, or use the testmx program): " .. tostring(err))
    end
-   C = open()
+   return open()
 end
+
+local C = cmodule("testmx_c")
 FW.C = C
 
 --------------------------------------------------------------------------------
@@ -378,13 +385,17 @@ end
 
 local json
 do
-   local open, err = package.loadlib(HERE .. "testmx_c.so", "luaopen_cjson")
-   if not open then
-      error("TestMitter: testmx_c.so has no Lua CJSON (run TestMX/build.sh): " .. tostring(err))
-   end
-   local cj = open()
+   local cj = cmodule("cjson")
    -- JETI exposes encode and decode only
    json = {encode = cj.encode, decode = cj.decode}
+   -- JSON null is a NULL lightuserdata, which tostring prints the host C
+   -- library's way: "(nil)" with glibc (as the emulator), "0x0" on macOS,
+   -- zeros on Windows. Print it the emulator's way everywhere
+   local null, hostTostring = cj.decode("[null]")[1], tostring
+   _G.tostring = function(v)
+      if v == null and type(v) == "userdata" then return "userdata: (nil)" end
+      return hostTostring(v)
+   end
 end
 
 --------------------------------------------------------------------------------
@@ -422,17 +433,14 @@ local function norm(p)
    return table.concat(parts, "/")
 end
 
--- a file, not a folder: "path/." opens only for a folder
+-- a file, not a folder (a folder opens for reading on Linux, so ask C)
 local function isFile(path)
+   if C.fs.isdir(path) then return false end
    local f = rio.open(path, "rb")
    if not f then return false end
    f:close()
-   local d = rio.open(path .. "/.", "rb")
-   if d then d:close(); return false end
    return true
 end
-
-local function shq(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
 
 -- not gitignored (or outside Apps/, e.g. Log/ for SensorL)
 local function visible(rel)
@@ -469,7 +477,7 @@ end
 local madeDirs = {}
 local function mkdirp(d)
    if madeDirs[d] then return end
-   ros.execute("mkdir -p " .. shq(d))
+   C.fs.mkdirp(d)
    madeDirs[d] = true
 end
 
@@ -495,6 +503,8 @@ end
 local jio = {
    open = function(p, m)
       m = m or "r"
+      -- bytes as written, as on a TX (Windows text mode would turn \n into \r\n)
+      if not m:find("b") then m = m .. "b" end
       if not FS.run then return rio.open(sd(p), m) end
       if m:find("[wa+]") then
 	 local r = (m:find("[a+]") and not m:find("w")) and readPath(p)
@@ -546,22 +556,20 @@ local jio = {
       return existed or nil
    end,
    mkdir = function(p)
-      if not FS.run then return ros.execute("mkdir -p " .. shq(sd(p))) and true or nil end
+      if not FS.run then return C.fs.mkdirp(sd(p)) end
       mkdirp(FS.run .. "/" .. norm(p))
       return true
    end,
 }
 
--- one folder's entries: name -> {type, size}
+-- one folder's entries: name -> {type, size} (a symlink counts as a file)
 local function listDir(path, into, keep)
-   local h = rio.popen("find " .. shq(path) .. " -mindepth 1 -maxdepth 1 -printf '%f\\t%y\\t%s\\n' 2>/dev/null")
-   for l in h:lines() do
-      local n, ty, sz = l:match("^(.-)\t(%a)\t(%d+)$")
-      if n and not into[n] and (not keep or keep(n, ty == "d")) then
-	 into[n] = {ty == "d" and "folder" or "file", ty == "d" and 0 or tonumber(sz)}
+   for _, e in ipairs(C.fs.list(path)) do
+      local n, isDir, sz = e[1], e[2], e[3]
+      if not into[n] and (not keep or keep(n, isDir)) then
+	 into[n] = {isDir and "folder" or "file", isDir and 0 or sz}
       end
    end
-   h:close()
 end
 
 local function jdir(p)
@@ -608,9 +616,7 @@ local function startFS(opts)
    local list = type(opts.fixture) == "table" and opts.fixture or {opts.fixture}
    for _, name in ipairs(list) do
       local dir = HERE .. "fixtures/" .. name
-      local h = rio.popen("test -d " .. shq(dir) .. " && echo ok")
-      local ok = h:read("l"); h:close()
-      if ok ~= "ok" then error("TestMitter: no fixture " .. dir) end
+      if not C.fs.isdir(dir) then error("TestMitter: no fixture " .. dir) end
       FS.fixtures[#FS.fixtures + 1] = {name = name, dir = dir}
       -- mixes.jsn: the model's free mixes from Lua controls to servo
       -- outputs, e.g. {"O1": {"control": 3, "percent": 100}} for DFM-Rscu's
@@ -629,11 +635,12 @@ local function startFS(opts)
       end
       if mf then mf:close() end
    end
-   local h = rio.popen("mktemp -d -t testmx-run-XXXXXX")
-   FS.run = h:read("l"); h:close()
-   assert(FS.run and FS.run ~= "", "TestMitter: mktemp failed")
+   local err
+   FS.run, err = C.fs.mkdtemp()
+   assert(FS.run, "TestMitter: can't make a run folder: " .. tostring(err))
    -- what git doesn't ignore under Apps/ (tracked, or new and not ignored)
-   local g = rio.popen("git -C Apps ls-files --cached --others --exclude-standard 2>/dev/null")
+   local g = rio.popen("git -C Apps ls-files --cached --others --exclude-standard 2>" ..
+		    (WINDOWS and "NUL" or "/dev/null"))
    local vis, dirs, n = {}, {}, 0
    for l in g:lines() do
       vis[l] = true; n = n + 1
@@ -651,7 +658,7 @@ end
 function FW.cleanup()
    if not FS.run then return end
    if FS.keep then out("[FW] run folder kept: " .. FS.run)
-   else ros.execute("rm -rf " .. shq(FS.run)) end
+   else C.fs.rmrun(FS.run) end
    FS.run = nil
 end
 
@@ -1445,7 +1452,9 @@ function FW.setup(opts)
    counter0 = opts.counterStart or P.counterStart or 0
    wall0 = C.ms()
    FW.paced = opts.paced or false
-   if not ros.setlocale(P.collate, "collate") then
+   -- string < follows the collation. The testmx program off glibc has its
+   -- own copy of glibc's en_US.UTF-8 order (C.collate); otherwise the host's
+   if not (C.collate and C.collate(P.collate)) and not ros.setlocale(P.collate, "collate") then
       fwlog("can't set collation " .. P.collate .. "; string order may differ from the device")
    end
    if opts.model then props.Model = opts.model end

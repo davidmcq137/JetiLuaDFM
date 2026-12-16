@@ -85,17 +85,31 @@ are skipped under TestMitter and counted as *skipped*, never passed.
 
 ### 2.1 One-time setup
 
-1. **The JETI-like Lua.** TestMitter needs Lua 5.3.1 built with `LUA_32BITS`
-   and `LUA_FLOORN2I`, with the `type()` fix:
-   `~/lua-5.3.1-Jeti-typefix/src/lua`. (CI builds the same Lua; see
-   `.github/workflows/main.yml`.)
-2. **The C helper.** Build it once, and again whenever that Lua changes:
+1. **A JETI-like Lua.** TestMitter needs Lua 5.3.1 with the TX's numbers:
+   `LUA_32BITS` (32-bit integers and floats) and `LUA_FLOORN2I`
+   (`0.5 == 0` is true). Either of these works:
+   - **The `testmx` program** (Linux, macOS, Windows): stock Lua 5.3.1
+     from lua.org, compiled unchanged with those two settings, with the C
+     helper and Lua CJSON built in. Use it wherever these docs say `lua`:
+     ```sh
+     sh TestMX/build-testmx.sh     # downloads lua-5.3.1 (sha256 checked),
+                                   # makes TestMX/testmx (.exe on Windows)
+     Apps/TestMX/test/run-tests.sh "$PWD/Apps/TestMX/testmx"
+     ```
+     On Windows, build and run it in MSYS2 (MINGW64, with gcc and
+     diffutils). `.github/workflows/testmx.yml` builds it and runs the
+     suite on all three systems; each run keeps the three programs.
+   - **A desktop Lua built the same way**, e.g.
+     `~/lua-5.3.1-Jeti-typefix/src/lua` (CI builds the same Lua; see
+     `.github/workflows/main.yml`), plus the C helper below.
+2. **The C helper** (desktop Lua only; `testmx` has it built in). Build it
+   once, and again whenever that Lua changes:
    ```sh
    sh TestMX/build.sh            # makes TestMX/testmx_c.so (gitignored)
    ```
    It supplies GPS maths in doubles (as the TX does), the wall clock,
-   sleep, and `json`: the real Lua CJSON 2.1.0 (`TestMX/cjson`), which
-   JETI's library is based on.
+   sleep, the folder calls behind the file layers, and `json`: the real
+   Lua CJSON 2.1.0 (`TestMX/cjson`), which JETI's library is based on.
 3. **App links.** Apps load from `Apps/<App>.lua`, a gitignored link to
    the app's folder. `run-tests.sh` makes the ones it needs; for others:
    ```sh
