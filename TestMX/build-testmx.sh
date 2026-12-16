@@ -49,9 +49,9 @@ for f in "$LUASRC"/*.c; do
 done
 
 # -DLUA_COMPAT_5_2 as in stock Lua's Makefile (bit32 and friends);
-# -Dstrcoll=testmx_strcoll: string order from testmx_c.c (glibc's en_US
-# order on macOS and Windows too; see there)
-$CC -O2 -Wall -DLUA_COMPAT_5_2 -DLUA_32BITS -DLUA_FLOORN2I=1 -Dstrcoll=testmx_strcoll $SYS \
+# testmx_coll.h: string order from testmx_c.c (glibc's en_US order on
+# macOS and Windows too; see there)
+$CC -O2 -Wall -DLUA_COMPAT_5_2 -DLUA_32BITS -DLUA_FLOORN2I=1 -include "$HERE/testmx_coll.h" $SYS \
     -I"$LUASRC" -I"$HERE/cjson" -o "$HERE/$EXE" \
     $SRCS "$HERE/testmx_init.c" "$HERE/testmx_c.c" \
     "$HERE/cjson/lua_cjson.c" "$HERE/cjson/strbuf.c" "$HERE/cjson/fpconv.c" $LIBS

@@ -276,9 +276,10 @@ static int l_sleep(lua_State *L) {
 
 /* ---- string collation (string < in Lua) ----
 
-   build-testmx.sh compiles Lua with -Dstrcoll=testmx_strcoll, so every
-   string comparison comes here. With glibc the host strcoll is used, as
-   before (the emulator's order is glibc's). Elsewhere (macOS, Windows),
+   build-testmx.sh includes testmx_coll.h in every file, which sends
+   strcoll to testmx_strcoll, so every string comparison comes here.
+   With glibc the host strcoll is used, as before (the emulator's order
+   is glibc's). Elsewhere (macOS, Windows),
    collate("en_US.UTF-8") switches to the copy of glibc's order below and
    collate("C") to byte order, so the emulator profile sorts the same on
    every system. The .so build (build.sh) leaves strcoll alone.
@@ -288,10 +289,8 @@ static int l_sleep(lua_State *L) {
    strings whose letters and digits are the same (fuzzed: 41 in 2,000,000
    dense random pairs differ, 0 over all printable ASCII).
 */
-#ifdef strcoll
+#ifdef TESTMX_COLL_H
 #undef strcoll
-int strcoll(const char *, const char *);
-int testmx_strcoll(const char *, const char *);
 #define TESTMX_OWN_STRCOLL 1
 #endif
 
