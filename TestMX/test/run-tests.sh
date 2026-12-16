@@ -263,6 +263,10 @@ rb group-moved "--fixture batt-moved"
 # flights with the TX off and on between, two models sharing the table,
 # and the Settings links (re-select, clear the model, clear the groups)
 for t in many-flights two-models reselect clear-all clear-groups; do rb $t "--fixture batt-26"; done
+# a real flight: SensorL replays Harry Curzon's Jungmeister (MUI-75, 3792 mAh
+# in 10 minutes) from fixture batt-jungmeister; both warnings at the log
+# times the pack crosses them, neither early or twice, and one cycle counted
+rb jungmeister "--sensor SensorL --fixture batt-jungmeister"
 
 # DFM-InsP's sequencer after panel edits, on the insp-aaa fixture (settings
 # with 2 panels and 2 old sequencer entries naming panels that are gone)
