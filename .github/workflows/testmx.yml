@@ -44,22 +44,11 @@ jobs:
         with:
           msystem: MINGW64
           path-type: inherit
-          install: mingw-w64-x86_64-gcc
+          # diffutils: cmp/diff for the tests. Without it, Git for Windows'
+          # copies (on the inherited PATH) run under their own /tmp
+          install: mingw-w64-x86_64-gcc diffutils
       - name: Build testmx from stock Lua 5.3.1
         run: CC=gcc Emulator/Apps/TestMX/build-testmx.sh
-      - name: Debug (Windows, temporary)
-        if: matrix.os == 'windows-latest'
-        continue-on-error: true
-        run: |
-          cd Emulator
-          W=$(mktemp -d); echo "W=$W"; cygpath -w "$W"
-          echo hi > $W/a; ls -la $W; cat $W/a
-          tail -n +2 Apps/TestMX/test/gpstest-ds24-508.txt > $W/want; echo "tail exit $?"; ls -la $W
-          cmp -s $W/want $W/want; echo "cmp exit $?"
-          cmp $W/want $W/want; echo "cmp loud exit $?"
-          which tail cmp diff grep
-          tail -n +2 Apps/TestMX/test/gpstest-ds24-508.txt | head -3 | od -c | head -5
-          grep -v xyz Apps/TestMX/test/gpstest-ds24-508.txt > $W/g2; echo "grep exit $?"; ls -la $W
       - name: TestMitter tests
         run: |
           cd Emulator
