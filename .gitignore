@@ -119,6 +119,9 @@ DFM-Maps/prof.log
 
 # TestMitter: the C helper is built by TestMX/build.sh
 TestMX/testmx_c.so
+TestMX/testmx
+TestMX/testmx.exe
+TestMX/build/
 
 # TestMitter test data is committed, whatever its file names (M-*.jsn ...)
 !TestMX/fixtures/**
