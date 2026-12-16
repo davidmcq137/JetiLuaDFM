@@ -47,12 +47,6 @@ jobs:
           install: mingw-w64-x86_64-gcc
       - name: Build testmx from stock Lua 5.3.1
         run: CC=gcc Emulator/Apps/TestMX/build-testmx.sh
-      - name: Debug (Windows, temporary)
-        if: matrix.os == 'windows-latest'
-        continue-on-error: true
-        run: |
-          cd Emulator
-          bash -x Apps/TestMX/test/run-tests.sh "$PWD/Apps/TestMX/testmx.exe" 2>&1 | head -90
       - name: TestMitter tests
         run: |
           cd Emulator

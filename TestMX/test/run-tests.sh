@@ -17,8 +17,9 @@
 LUA=${1:-$HOME/lua-5.3.1-Jeti-typefix/src/lua}
 T=Apps/TestMX/test
 fails=0
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+# (not TMP: on Windows MSYS2 takes /tmp from TMP, so changing it moves /tmp)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
 ok() { echo "PASS: $1"; }
 bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 
@@ -34,7 +35,7 @@ for a in GpsTest UIDriver SensorL SensorE DFM-TimG DFM-HUD DFM-Maps DFM-SWT DFM-
    if [ ! -e Apps/$a.lua ]; then ln -s $a/$a.lua Apps/$a.lua && made="$made Apps/$a.lua"; fi
 done
 # (one trap for both: a second "trap ... EXIT" would replace the first)
-trap 'for l in $made; do [ -L "$l" ] && rm "$l"; done; rm -rf "$TMP"' EXIT
+trap 'for l in $made; do [ -L "$l" ] && rm "$l"; done; rm -rf "$WORK"' EXIT
 if [ ! -f Log/20190926/16-56-45.log ]; then
    mkdir -p Log/20190926
    gunzip -c $T/16-56-45.log.gz > Log/20190926/16-56-45.log
@@ -50,12 +51,12 @@ else
 fi
 # the 5.08 file was written by an older GpsTest with a shorter header
 if "$LUA" Apps/TestMX/testmx.lua -p ds24-508 GpsTest > /dev/null; then
-   tail -n +2 $OUT > $TMP/got; tail -n +2 $T/gpstest-ds24-508.txt > $TMP/want
+   tail -n +2 $OUT > $WORK/got; tail -n +2 $T/gpstest-ds24-508.txt > $WORK/want
 fi
-if cmp -s $TMP/got $TMP/want; then
+if cmp -s $WORK/got $WORK/want; then
    ok "GpsTest ds24-508 = DS-24 fw 5.08 (apart from the header)"
 else
-   bad "GpsTest ds24-508"; diff $TMP/got $TMP/want | head -20
+   bad "GpsTest ds24-508"; diff $WORK/got $WORK/want | head -20
 fi
 if [ -f $OUT.keep ]; then mv $OUT.keep $OUT; else rm -f $OUT; fi
 
@@ -71,11 +72,11 @@ for pr in "emu-ds24ii-606 envdump-emu606" "ds24ii-606 envdump-ds24ii-606" "ds24-
    set -- $pr
    rm -f $EOUT
    "$LUA" Apps/TestMX/testmx.lua -p $1 -t 2 EnvDump > /dev/null
-   grep -v "$SKIP" $EOUT > $TMP/got 2>/dev/null; grep -v "$SKIP" $T/$2.txt > $TMP/want
-   if cmp -s $TMP/got $TMP/want; then
+   grep -v "$SKIP" $EOUT > $WORK/got 2>/dev/null; grep -v "$SKIP" $T/$2.txt > $WORK/want
+   if cmp -s $WORK/got $WORK/want; then
       ok "EnvDump $1 = $2.txt"
    else
-      bad "EnvDump $1"; diff $TMP/got $TMP/want | head -20
+      bad "EnvDump $1"; diff $WORK/got $WORK/want | head -20
    fi
 done
 if [ -f $EOUT.keep ]; then mv $EOUT.keep $EOUT; else rm -f $EOUT; fi
@@ -90,11 +91,11 @@ for pr in "emu-ds24ii-606 fontdump-emu606" "ds24ii-606 fontdump-ds24ii-606" "ds2
    rm -f $FOUT
    "$LUA" Apps/TestMX/testmx.lua -p $1 -t 1 FontDump > /dev/null
    # the header line carries FontDump's version
-   tail -n +2 $FOUT > $TMP/got 2>/dev/null; tail -n +2 $T/$2.txt > $TMP/want
-   if cmp -s $TMP/got $TMP/want; then
+   tail -n +2 $FOUT > $WORK/got 2>/dev/null; tail -n +2 $T/$2.txt > $WORK/want
+   if cmp -s $WORK/got $WORK/want; then
       ok "FontDump $1 = $2.txt"
    else
-      bad "FontDump $1"; LC_ALL=C diff -a $TMP/got $TMP/want | head -20
+      bad "FontDump $1"; LC_ALL=C diff -a $WORK/got $WORK/want | head -20
    fi
 done
 if [ -f $FOUT.keep ]; then mv $FOUT.keep $FOUT; else rm -f $FOUT; fi
@@ -108,11 +109,11 @@ JOUT=Apps/JsonProbe/jsonprobe.out
 [ -f $JOUT ] && cp $JOUT $JOUT.keep
 rm -f $JOUT
 "$LUA" Apps/TestMX/testmx.lua -t 1 JsonProbe > /dev/null
-sed 1d $JOUT > $TMP/got 2>/dev/null; sed 1d Apps/JsonProbe/jsonprobe-emu606.txt > $TMP/want
-if cmp -s $TMP/got $TMP/want; then
+sed 1d $JOUT > $WORK/got 2>/dev/null; sed 1d Apps/JsonProbe/jsonprobe-emu606.txt > $WORK/want
+if cmp -s $WORK/got $WORK/want; then
    ok "JsonProbe emu-ds24ii-606 = jsonprobe-emu606.txt"
 else
-   bad "JsonProbe emu-ds24ii-606"; diff $TMP/got $TMP/want | head -20
+   bad "JsonProbe emu-ds24ii-606"; diff $WORK/got $WORK/want | head -20
 fi
 if [ -f $JOUT.keep ]; then mv $JOUT.keep $JOUT; else rm -f $JOUT; fi
 
@@ -124,10 +125,10 @@ for t in "timg-test -" "hud-test DFM-HUD"; do
    set -- $t
    s=$1; also=""; [ "$2" = - ] || also="--also $2"
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-TimG --script $1.jsn --sensor SensorL \
-	$also --controls P5=-0.5,P6=0.1,SA=-1 --target-first --form Geriatric > $TMP/$s 2>&1; then
-      ok "DFM-TimG $s: $(grep '^==== DONE' $TMP/$s)"
+	$also --controls P5=-0.5,P6=0.1,SA=-1 --target-first --form Geriatric > $WORK/$s 2>&1; then
+      ok "DFM-TimG $s: $(grep '^==== DONE' $WORK/$s)"
    else
-      bad "DFM-TimG $s"; grep -v '^\[UID\]' $TMP/$s | tail -30
+      bad "DFM-TimG $s"; grep -v '^\[UID\]' $WORK/$s | tail -30
    fi
 done
 
@@ -142,32 +143,32 @@ for t in "nofly-test maps-bds458 emu-ds24ii-606" "maps-smoke maps-tri,maps-bds45
 	 "maps-incompat maps-tri,maps-bds458 ds24-508"; do
    set -- $t
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Maps --script $1.jsn \
-	--fixture $2 --model TestMX -p $3 > $TMP/$1-$3 2>&1; then
-      ok "DFM-Maps $1 ($2, $3): $(grep '^==== DONE' $TMP/$1-$3)"
+	--fixture $2 --model TestMX -p $3 > $WORK/$1-$3 2>&1; then
+      ok "DFM-Maps $1 ($2, $3): $(grep '^==== DONE' $WORK/$1-$3)"
    else
-      bad "DFM-Maps $1 ($2, $3)"; grep -v '^\[UID\]' $TMP/$1-$3 | tail -30
+      bad "DFM-Maps $1 ($2, $3)"; grep -v '^\[UID\]' $WORK/$1-$3 | tail -30
    fi
 done
 
 # DFM-Maps' auto-zoom (bottom edge rule, 17 and half levels skipped on 458 px maps)
-if "$LUA" $T/maps-zoom.lua > $TMP/maps-zoom 2>&1; then
-   ok "DFM-Maps auto-zoom: $(tail -1 $TMP/maps-zoom)"
+if "$LUA" $T/maps-zoom.lua > $WORK/maps-zoom 2>&1; then
+   ok "DFM-Maps auto-zoom: $(tail -1 $WORK/maps-zoom)"
 else
-   bad "DFM-Maps auto-zoom"; grep '^FAIL\|^maps-zoom\|error' $TMP/maps-zoom
+   bad "DFM-Maps auto-zoom"; grep '^FAIL\|^maps-zoom\|error' $WORK/maps-zoom
 fi
 
 # DFM-Maps' off-screen contexts: only with the ribbon on, and not for the field left
-if "$LUA" $T/maps-contexts.lua > $TMP/maps-contexts 2>&1; then
-   ok "DFM-Maps contexts: $(tail -1 $TMP/maps-contexts)"
+if "$LUA" $T/maps-contexts.lua > $WORK/maps-contexts 2>&1; then
+   ok "DFM-Maps contexts: $(tail -1 $WORK/maps-contexts)"
 else
-   bad "DFM-Maps contexts"; grep '^FAIL\|^maps-contexts\|error' $TMP/maps-contexts
+   bad "DFM-Maps contexts"; grep '^FAIL\|^maps-contexts\|error' $WORK/maps-contexts
 fi
 
 # DFM-Maps' TX clock check (GPS time + the field's UTC offset)
-if "$LUA" $T/maps-clock.lua > $TMP/maps-clock 2>&1; then
-   ok "DFM-Maps clock check: $(tail -1 $TMP/maps-clock)"
+if "$LUA" $T/maps-clock.lua > $WORK/maps-clock 2>&1; then
+   ok "DFM-Maps clock check: $(tail -1 $WORK/maps-clock)"
 else
-   bad "DFM-Maps clock check"; grep '^FAIL\|^maps-clock\|error' $TMP/maps-clock
+   bad "DFM-Maps clock check"; grep '^FAIL\|^maps-clock\|error' $WORK/maps-clock
 fi
 
 # DFM-HUD against TestMitter's fake Engo glasses (TestMX/devices/engo.lua):
@@ -177,10 +178,10 @@ fi
 for t in "emu-ds24ii-606 ttyUSB0" "ds24ii-606 COM1"; do
    set -- $t
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-HUD --script engo-test.jsn --model Abc \
-	--no-form --serial $2=engo -p $1 > $TMP/engo-$1 2>&1; then
-      ok "DFM-HUD engo-test ($1): $(grep '^==== DONE' $TMP/engo-$1)"
+	--no-form --serial $2=engo -p $1 > $WORK/engo-$1 2>&1; then
+      ok "DFM-HUD engo-test ($1): $(grep '^==== DONE' $WORK/engo-$1)"
    else
-      bad "DFM-HUD engo-test ($1)"; grep -v '^\[UID\]' $TMP/engo-$1 | tail -30
+      bad "DFM-HUD engo-test ($1)"; grep -v '^\[UID\]' $WORK/engo-$1 | tail -30
    fi
 done
 
@@ -190,20 +191,20 @@ done
 # there (SWT 0.6 counted the long press as a short one), and on a TX
 # profile UIDriver can't tell SWT's form ("Short/Long Switch") is SWT's
 if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-SWT --script swt-presses.jsn --sensor none \
-     --fixture model-ultr --model-file 0004Ultr.jsn > $TMP/swt 2>&1; then
-   ok "DFM-SWT swt-presses: $(grep '^==== DONE' $TMP/swt)"
+     --fixture model-ultr --model-file 0004Ultr.jsn > $WORK/swt 2>&1; then
+   ok "DFM-SWT swt-presses: $(grep '^==== DONE' $WORK/swt)"
 else
-   bad "DFM-SWT swt-presses"; grep -v '^\[UID\]' $TMP/swt | tail -30
+   bad "DFM-SWT swt-presses"; grep -v '^\[UID\]' $WORK/swt | tail -30
 fi
 
 # DFM-Rscu and DFM-Path on their own SensorE configs (Apps/<App>/SensorE).
 # Emulator profile only: in the emulator Rscu picks its GPS sensors by label
 # (Latitude, Longitude ...), so the scripts need no saved settings
 rp() {
-   if "$LUA" Apps/TestMX/testmx-uid.lua --app $1 --script $2.jsn ${3:+--fixture $3} > $TMP/$2 2>&1; then
-      ok "$1 $2: $(grep '^==== DONE' $TMP/$2)"
+   if "$LUA" Apps/TestMX/testmx-uid.lua --app $1 --script $2.jsn ${3:+--fixture $3} > $WORK/$2 2>&1; then
+      ok "$1 $2: $(grep '^==== DONE' $WORK/$2)"
    else
-      bad "$1 $2"; grep -v '^\[UID\]' $TMP/$2 | tail -30
+      bad "$1 $2"; grep -v '^\[UID\]' $WORK/$2 | tail -30
    fi
 }
 rp DFM-Rscu rscu-test
@@ -231,10 +232,10 @@ rp DFM-Path path-controls-test
 # [null,5] (Lua CJSON); upgrade-113 starts from a 1.13 file holding [null,5]
 # (fixture dial-113). The model name picks the file, DD_TestMX.jsn
 rd() {
-   if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Dial --script $1.jsn --model TestMX $2 > $TMP/$1 2>&1; then
-      ok "DFM-Dial $1: $(grep '^==== DONE' $TMP/$1)"
+   if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Dial --script $1.jsn --model TestMX $2 > $WORK/$1 2>&1; then
+      ok "DFM-Dial $1: $(grep '^==== DONE' $WORK/$1)"
    else
-      bad "DFM-Dial $1"; grep -v '^\[UID\]' $TMP/$1 | tail -30
+      bad "DFM-Dial $1"; grep -v '^\[UID\]' $WORK/$1 | tail -30
    fi
 }
 rd warn-roundtrip
@@ -246,10 +247,10 @@ rd upgrade-113 "--fixture dial-113"
 # files (fixtures batt-25: cycle histories and a group wiped to 0; batt-moved:
 # a group moved up by a deletion, found by name)
 rb() {
-   if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Batt --script $1.jsn --model TestMX $2 > $TMP/$1 2>&1; then
-      ok "DFM-Batt $1: $(grep '^==== DONE' $TMP/$1)"
+   if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Batt --script $1.jsn --model TestMX $2 > $WORK/$1 2>&1; then
+      ok "DFM-Batt $1: $(grep '^==== DONE' $WORK/$1)"
    else
-      bad "DFM-Batt $1"; grep -v '^\[UID\]' $TMP/$1 | tail -30
+      bad "DFM-Batt $1"; grep -v '^\[UID\]' $WORK/$1 | tail -30
    fi
 }
 for t in flight f1-model-group hidden-pack clr-pack double-select delete-group; do rb $t; done
@@ -264,10 +265,10 @@ for t in many-flights two-models reselect clear-all clear-groups; do rb $t "--fi
 # with 2 panels and 2 old sequencer entries naming panels that are gone)
 ip() {
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-InsP --script $1.jsn \
-	--fixture ${2:-insp-aaa} --model TestMX $3 > $TMP/$1 2>&1; then
-      ok "DFM-InsP $1: $(grep '^==== DONE' $TMP/$1)"
+	--fixture ${2:-insp-aaa} --model TestMX $3 > $WORK/$1 2>&1; then
+      ok "DFM-InsP $1: $(grep '^==== DONE' $WORK/$1)"
    else
-      bad "DFM-InsP $1"; grep -v '^\[UID\]' $TMP/$1 | tail -30
+      bad "DFM-InsP $1"; grep -v '^\[UID\]' $WORK/$1 | tail -30
    fi
 }
 ip seq-stale-target
@@ -281,7 +282,7 @@ ip var-units insp-units,insp-aaa
 ip virtual-gauge insp-vgauge,insp-aaa --no-form
 
 # warnings that don't fail a test: message boxes too long for a DS-24
-grep -h '^\[FW\] warning:' $TMP/* 2>/dev/null | sort -u | sed 's/^\[FW\] warning: /WARN: /'
+grep -h '^\[FW\] warning:' $WORK/* 2>/dev/null | sort -u | sed 's/^\[FW\] warning: /WARN: /'
 
 echo "TestMitter tests: $fails failed"
 exit $fails
