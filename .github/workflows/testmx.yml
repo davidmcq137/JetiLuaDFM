@@ -1,8 +1,11 @@
 name: TestMitter builds
 # Builds testmx (TestMX/build-testmx.sh: stock Lua 5.3.1 from lua.org with
 # LUA_32BITS and LUA_FLOORN2I, TestMitter's C helpers and Lua CJSON linked
-# in) on Linux, macOS and Windows, runs the TestMitter suite with it on each,
-# and keeps each program as a downloadable artifact. Separate from main.yml,
+# in), runs the TestMitter suite with it, and keeps the program as a
+# downloadable artifact. A push to dev runs Linux only. Run it by hand
+# ("Run workflow", or gh workflow run testmx.yml --ref dev) for Linux, macOS
+# and Windows: before a release, or after changing testmx_c.c, the file and
+# path code in testmx.lua, or build-testmx.sh. Separate from main.yml,
 # which runs the tests with the JETI-like desktop Lua and deploys: nothing
 # here deploys anything.
 #
@@ -22,7 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # by hand: all three; on a push: Linux only
+        os: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
