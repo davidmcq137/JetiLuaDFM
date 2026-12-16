@@ -52,13 +52,7 @@ jobs:
         continue-on-error: true
         run: |
           cd Emulator
-          echo "TMP=$TMP TEMP=$TEMP TMPDIR=$TMPDIR"
-          T=$(mktemp -d); echo "mktemp: $T"; ls -ld "$T"
-          ln -s GpsTest/GpsTest.lua Apps/GpsTest.lua; ls -l Apps/GpsTest.lua
-          Apps/TestMX/testmx.exe Apps/TestMX/testmx.lua -p ds24-508 GpsTest 2>&1 | tail -15; echo "exit ${PIPESTATUS[0]}"
-          ls -ld "$T"
-          Apps/TestMX/testmx.exe Apps/TestMX/test/maps-zoom.lua 2>&1 | head -25
-          rm Apps/GpsTest.lua
+          bash -x Apps/TestMX/test/run-tests.sh "$PWD/Apps/TestMX/testmx.exe" 2>&1 | head -90
       - name: TestMitter tests
         run: |
           cd Emulator

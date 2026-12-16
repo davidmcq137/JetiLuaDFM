@@ -44,7 +44,10 @@ local n = tonumber(arg[1])
 if not n then
    local bad = 0
    for i, c in ipairs(cases) do
-      if not os.execute(string.format('"%s" "%s" %d', arg[-1], arg[0], i)) then
+      local cmd = string.format('"%s" "%s" %d', arg[-1], arg[0], i)
+      -- Windows' cmd.exe drops the first and last quote: quote it all once more
+      if package.config:sub(1, 1) == "\\" then cmd = '"' .. cmd .. '"' end
+      if not os.execute(cmd) then
 	 bad = bad + 1
       end
    end
