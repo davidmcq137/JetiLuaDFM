@@ -9,7 +9,7 @@ name: TestMitter builds
 # Coded by Claude Code with guidance from D. McQueeney
 on:
   push:
-    branches: [dev, testmx-portable]
+    branches: [dev]
     paths:
       - 'TestMX/**'
       - 'UIDriver/**'
