@@ -21,6 +21,10 @@ fails=0
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 ok() { echo "PASS: $1"; }
+# an app's tests run only if its folder is here (JetiLuaTest, the released
+# test tools, has only some of the apps)
+has() { [ -f Apps/$1/$1.lua ]; }
+skip() { echo "SKIP: $1 (not in this copy)"; }
 bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 
 # the emulator profile sorts strings with en_US.UTF-8 collation, as the
@@ -35,11 +39,12 @@ bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 # as it was
 made=""
 for a in GpsTest UIDriver SensorL SensorE DFM-TimG DFM-HUD DFM-Maps DFM-SWT DFM-Rscu DFM-Path DFM-InsP DFM-Dial DFM-Batt; do
+   has $a || continue
    if [ ! -e Apps/$a.lua ]; then ln -s $a/$a.lua Apps/$a.lua && made="$made Apps/$a.lua"; fi
 done
 # (one trap for both: a second "trap ... EXIT" would replace the first)
 trap 'for l in $made; do [ -L "$l" ] && rm "$l"; done; rm -rf "$WORK"' EXIT
-if [ ! -f Log/20190926/16-56-45.log ]; then
+if [ ! -f Log/20190926/16-56-45.log ] && [ -f $T/16-56-45.log.gz ]; then
    mkdir -p Log/20190926
    gunzip -c $T/16-56-45.log.gz > Log/20190926/16-56-45.log
 fi
@@ -124,6 +129,7 @@ if [ -f $JOUT.keep ]; then mv $JOUT.keep $JOUT; else rm -f $JOUT; fi
 # sit where the TimG test model has them, and TimG starts first (the init
 # order that once broke SensorL). hud-test runs the real DFM-HUD, which
 # reads TimG's DFM_TimG global; its serial port is TestMitter's null device
+if ! has DFM-TimG || ! has DFM-HUD; then skip "DFM-TimG"; else
 for t in "timg-test -" "hud-test DFM-HUD"; do
    set -- $t
    s=$1; also=""; [ "$2" = - ] || also="--also $2"
@@ -134,7 +140,9 @@ for t in "timg-test -" "hud-test DFM-HUD"; do
       bad "DFM-TimG $s"; grep -v '^\[UID\]' $WORK/$s | tail -30
    fi
 done
+fi
 
+if ! has DFM-Maps; then skip "DFM-Maps"; else
 # DFM-Maps' UIDriver scripts through the file layers (nothing is read from
 # or written to the working data): the field data in maps-bds458 (DS-24 II)
 # or maps-bds320 (DS-24, older TXs), settings from a preset listed before it
@@ -173,11 +181,13 @@ if "$LUA" $T/maps-clock.lua > $WORK/maps-clock 2>&1; then
 else
    bad "DFM-Maps clock check"; grep '^FAIL\|^maps-clock\|error' $WORK/maps-clock
 fi
+fi
 
 # DFM-HUD against TestMitter's fake Engo glasses (TestMX/devices/engo.lua):
 # config upload, select, battery polls and gauge frames. HUD opens ttyUSB0
 # in the emulator and COM1 on a TX; its form stays closed (no gauges are
 # sent while a form is open); model Abc has the gauges (Json/GG_Abc.jsn)
+if ! has DFM-HUD; then skip "DFM-HUD"; else
 for t in "emu-ds24ii-606 ttyUSB0" "ds24ii-606 COM1"; do
    set -- $t
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-HUD --script engo-test.jsn --model Abc \
@@ -187,13 +197,15 @@ for t in "emu-ds24ii-606 ttyUSB0" "ds24ii-606 COM1"; do
       bad "DFM-HUD engo-test ($1)"; grep -v '^\[UID\]' $WORK/engo-$1 | tail -30
    fi
 done
+fi
 
 # DFM-SWT's press counting (1 press, 2 presses, a long press) on switch SA.
 # SWT reads the model file at init: a real one (0004Ultr.jsn, 57 KB) from
 # the model-ultr fixture. Emulator profile only: the clock starts negative
 # there (SWT 0.6 counted the long press as a short one), and on a TX
 # profile UIDriver can't tell SWT's form ("Short/Long Switch") is SWT's
-if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-SWT --script swt-presses.jsn --sensor none \
+if ! has DFM-SWT; then skip "DFM-SWT"
+elif "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-SWT --script swt-presses.jsn --sensor none \
      --fixture model-ultr --model-file 0004Ultr.jsn > $WORK/swt 2>&1; then
    ok "DFM-SWT swt-presses: $(grep '^==== DONE' $WORK/swt)"
 else
@@ -204,6 +216,7 @@ fi
 # Emulator profile only: in the emulator Rscu picks its GPS sensors by label
 # (Latitude, Longitude ...), so the scripts need no saved settings
 rp() {
+   has $1 || { [ "$2" = rscu-test ] || [ "$2" = path-controls-test ] && skip $1; return; }
    if "$LUA" Apps/TestMX/testmx-uid.lua --app $1 --script $2.jsn ${3:+--fixture $3} > $WORK/$2 2>&1; then
       ok "$1 $2: $(grep '^==== DONE' $WORK/$2)"
    else
@@ -235,6 +248,7 @@ rp DFM-Path path-controls-test
 # [null,5] (Lua CJSON); upgrade-113 starts from a 1.13 file holding [null,5]
 # (fixture dial-113). The model name picks the file, DD_TestMX.jsn
 rd() {
+   has DFM-Dial || { [ "$1" = warn-roundtrip ] && skip DFM-Dial; return; }
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Dial --script $1.jsn --model TestMX $2 > $WORK/$1 2>&1; then
       ok "DFM-Dial $1: $(grep '^==== DONE' $WORK/$1)"
    else
@@ -250,6 +264,7 @@ rd upgrade-113 "--fixture dial-113"
 # files (fixtures batt-25: cycle histories and a group wiped to 0; batt-moved:
 # a group moved up by a deletion, found by name)
 rb() {
+   has DFM-Batt || { [ "$1" = flight ] && skip DFM-Batt; return; }
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Batt --script $1.jsn --model TestMX $2 > $WORK/$1 2>&1; then
       ok "DFM-Batt $1: $(grep '^==== DONE' $WORK/$1)"
    else
@@ -271,6 +286,7 @@ rb jungmeister "--sensor SensorL --fixture batt-jungmeister"
 # DFM-InsP's sequencer after panel edits, on the insp-aaa fixture (settings
 # with 2 panels and 2 old sequencer entries naming panels that are gone)
 ip() {
+   has DFM-InsP || { [ "$1" = seq-stale-target ] && skip DFM-InsP; return; }
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-InsP --script $1.jsn \
 	--fixture ${2:-insp-aaa} --model TestMX $3 > $WORK/$1 2>&1; then
       ok "DFM-InsP $1: $(grep '^==== DONE' $WORK/$1)"

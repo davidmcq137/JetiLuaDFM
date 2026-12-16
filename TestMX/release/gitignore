@@ -1,0 +1,11 @@
+# JetiLuaTest: the testmx program and what its build downloads
+TestMX/testmx
+TestMX/testmx.exe
+TestMX/build/
+TestMX/testmx_c.so
+# the emulator's top-level app links (run-tests.sh makes and removes them)
+/*.lua
+# what runs leave behind
+*/UIDriver/result.log
+*/UIDriver/result.prev.log
+UIDriver/selection.jsn

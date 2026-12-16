@@ -1,0 +1,59 @@
+name: TestMitter builds
+# JetiLuaTest: builds testmx (TestMX/build-testmx.sh: stock Lua 5.3.1 from
+# lua.org with LUA_32BITS and LUA_FLOORN2I, TestMitter's C helper and Lua
+# CJSON linked in) on Linux, macOS and Windows, runs the test suite with it
+# on each, and keeps each program as a downloadable artifact.
+#
+# Coded by Claude Code with guidance from D. McQueeney
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  testmx:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.os == 'windows-latest' && 'msys2 {0}' || 'bash' }}
+    env:
+      # Windows: real symlinks for run-tests.sh's app links, not copies
+      MSYS: winsymlinks:nativestrict
+    steps:
+      - name: Keep files byte for byte (no CRLF on Windows)
+        shell: bash
+        run: git config --global core.autocrlf false
+      - name: Checkout (as Emulator/Apps, the layout the tests expect)
+        uses: actions/checkout@v7
+        with:
+          path: Emulator/Apps
+      - name: MSYS2 with MinGW gcc (Windows)
+        if: matrix.os == 'windows-latest'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          # diffutils: cmp/diff for the tests. Without it, Git for Windows'
+          # copies (on the inherited PATH) run under their own /tmp
+          install: mingw-w64-x86_64-gcc diffutils
+      - name: Build testmx from stock Lua 5.3.1
+        run: CC=gcc Emulator/Apps/TestMX/build-testmx.sh
+      - name: Tests
+        run: |
+          cd Emulator
+          exe=Apps/TestMX/testmx
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          Apps/TestMX/test/run-tests.sh "$PWD/$exe"
+      - name: Keep the program
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testmx-${{ runner.os }}
+          path: |
+            Emulator/Apps/TestMX/testmx
+            Emulator/Apps/TestMX/testmx.exe
+          if-no-files-found: ignore
