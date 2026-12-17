@@ -179,6 +179,10 @@ The full guide is [`TestMX/README.md`](TestMX/README.md). It covers:
 - **Not modelled.** Pixels: TestMitter knows what an app draws, not what
   it looks like. Real telemetry timing. Calibrated CPU cost: CPU use is
   reported, not failed.
+- **No `.lc` files.** JetiLuaTest tests your app as `.lua` source.
+  Compiling for a transmitter needs JETI's compiler. `.lc` files written
+  by `testmx` (for example with `string.dump`) won't load on a
+  transmitter.
 
 ## Building testmx
 
