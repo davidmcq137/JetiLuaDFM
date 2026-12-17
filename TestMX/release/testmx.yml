@@ -2,12 +2,16 @@ name: TestMitter builds
 # JetiLuaTest: builds testmx (TestMX/build-testmx.sh: stock Lua 5.3.1 from
 # lua.org with LUA_32BITS and LUA_FLOORN2I, TestMitter's C helper and Lua
 # CJSON linked in) on Linux, macOS and Windows, runs the test suite with it
-# on each, and keeps each program as a downloadable artifact.
+# on each, and keeps each program as a downloadable artifact. The Linux
+# program is static, so it runs on any x86-64 Linux. A pushed tag v* also
+# makes a draft GitHub Release with the three programs and their SHA-256
+# sums attached; check it, add notes and publish it by hand.
 #
 # Coded by Claude Code with guidance from D. McQueeney
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 jobs:
@@ -41,7 +45,9 @@ jobs:
           # copies (on the inherited PATH) run under their own /tmp
           install: mingw-w64-x86_64-gcc diffutils
       - name: Build testmx from stock Lua 5.3.1
-        run: CC=gcc Emulator/Apps/TestMX/build-testmx.sh
+        run: |
+          [ "$RUNNER_OS" = Linux ] && export TESTMX_STATIC=1
+          CC=gcc Emulator/Apps/TestMX/build-testmx.sh
       - name: Tests
         run: |
           cd Emulator
@@ -57,3 +63,24 @@ jobs:
             Emulator/Apps/TestMX/testmx
             Emulator/Apps/TestMX/testmx.exe
           if-no-files-found: ignore
+  release:
+    # a tag v*: a draft release with the three programs
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: testmx
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp testmx-Linux/testmx out/testmx-linux-x86_64
+          cp testmx-macOS/testmx out/testmx-macos-arm64
+          cp testmx-Windows/testmx.exe out/testmx-windows-x86_64.exe
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            --draft --title "JetiLuaTest $GITHUB_REF_NAME" \
+            --notes "testmx for Linux (x86-64, static), macOS (Apple silicon) and Windows (x86-64). Notes to follow."

@@ -78,22 +78,28 @@ settings that make it count like a JETI transmitter: `LUA_32BITS`
 (32-bit integers and floats) and `LUA_FLOORN2I` (so `0.5 == 0` is
 true). TestMitter's C helper and Lua CJSON are built in.
 
-- **Download it** from this repo's Releases page: Linux, macOS (Apple
-  silicon) or Windows.
-  - On macOS, a file downloaded with a browser is quarantined. Clear the
-    flag once with `xattr -d com.apple.quarantine testmx`.
-  - On Linux and macOS, make it runnable with `chmod +x testmx`.
-- **Or build it** (see "Building testmx" below).
+- **Download it** from this repo's Releases page:
+  - `testmx-linux-x86_64`: any 64-bit Intel or AMD Linux (static)
+  - `testmx-macos-arm64`: Macs with Apple silicon
+  - `testmx-windows-x86_64.exe`: 64-bit Windows
+
+  `SHA256SUMS.txt` holds the checksums. You'll rename the file in step 2.
+  On macOS, a file downloaded with a browser is quarantined. Clear the
+  flag once with `xattr -d com.apple.quarantine testmx` after renaming.
+- **Or build it** (see "Building testmx" below). On an Intel Mac, build
+  it.
 
 ### 2. Lay out the folders
 
 TestMitter expects the JETI Studio layout: an emulator folder with your
-apps in `Apps/`. Clone this repo as the `Apps` folder of a fresh one:
+apps in `Apps/`. Clone this repo as the `Apps` folder of a fresh one, and put the program
+in `Apps/TestMX/` as `testmx` (`testmx.exe` on Windows):
 
 ```sh
 mkdir -p ~/jlt/Emulator
 git clone https://github.com/davidmcq137/JetiLuaTest.git ~/jlt/Emulator/Apps
-cp testmx ~/jlt/Emulator/Apps/TestMX/       # testmx.exe on Windows
+cp testmx-linux-x86_64 ~/jlt/Emulator/Apps/TestMX/testmx   # your system's file
+chmod +x ~/jlt/Emulator/Apps/TestMX/testmx                # not on Windows
 ```
 
 ### 3. Run the tests

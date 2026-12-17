@@ -10,6 +10,7 @@
 # Output: TestMX/testmx (TestMX/testmx.exe on Windows). Run it like lua,
 # from the Emulator folder:  Apps/TestMX/testmx Apps/TestMX/testmx.lua App
 # Needs a C compiler (cc/gcc/clang; MinGW gcc in MSYS2 on Windows).
+# Linux: TESTMX_STATIC=1 makes a static program (see below).
 #
 # Coded by Claude Code with guidance from D. McQueeney
 set -e
@@ -36,7 +37,13 @@ else
 fi
 
 case "$(uname -s)" in
-   Linux*)  SYS="-DLUA_USE_POSIX -DLUA_USE_DLOPEN"; LIBS="-Wl,-E -ldl -lm"; EXE=testmx ;;
+   Linux*)  SYS="-DLUA_USE_POSIX -DLUA_USE_DLOPEN"; LIBS="-Wl,-E -ldl -lm"; EXE=testmx
+            # TESTMX_STATIC=1: one static program for any x86-64 Linux (the
+            # release build). No dlopen, and TestMitter's own copy of the
+            # en_US order instead of the C library's locales
+            if [ -n "$TESTMX_STATIC" ]; then
+               SYS="-DLUA_USE_POSIX -DTESTMX_FORCE_OWN_COLL"; LIBS="-static -lm"
+            fi ;;
    Darwin*) SYS="-DLUA_USE_POSIX -DLUA_USE_DLOPEN"; LIBS="-lm"; EXE=testmx ;;
    MINGW*|MSYS*|CYGWIN*) SYS=""; LIBS="-lm"; EXE=testmx.exe ;;
    *) echo "unknown system $(uname -s)" >&2; exit 1 ;;
