@@ -89,7 +89,7 @@ next time the apps load.
 folder:
 
 ```sh
-~/lua-5.3.1-Jeti-typefix/src/lua Apps/TestMX/testmx-uid.lua \
+Apps/TestMX/testmx Apps/TestMX/testmx-uid.lua \
     --app SpikeTgt --script first.jsn
 ```
 

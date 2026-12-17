@@ -2,10 +2,11 @@
    TestMitter: a fake JETI DC/DS firmware, so Lua apps (and UIDriver scripts)
    run off-target, faster than real time, e.g. in GitHub Actions.
 
-   Run with the JETI-like desktop Lua (LUA_32BITS, LUA_FLOORN2I, type()
-   fixed) from the parent of Apps, as the emulator does:
-     cd ~/.config/JETI-Studio/Emulator
-     ~/lua-5.3.1-Jeti-typefix/src/lua Apps/TestMX/testmx.lua [options] App ...
+   Run with the testmx program (TestMX/build-testmx.sh: Lua 5.3.1 with
+   LUA_32BITS and LUA_FLOORN2I, as on the TX) from the parent of Apps, as
+   the emulator does:
+     cd <the emulator folder>
+     Apps/TestMX/testmx Apps/TestMX/testmx.lua [options] App ...
    Options:
      -p <profile>   device profile (default emu-ds24ii-606); -p list lists them
      -t <seconds>   run time after init (default 0: init only, then one frame)
@@ -21,8 +22,9 @@
    Hooks for drivers: FW.onFrame(f), FW.onDrawText, FW.onQuestion,
    FW.onPrint; FW.openForm(label), FW.key(code), FW.controls, FW.sensors.
 
-   Needs TestMX/testmx_c.so (TestMX/build.sh) for gps (doubles, as on the
-   TX) and the wall clock.
+   Needs the C helper for gps (doubles, as on the TX), the wall clock and
+   the file layers: built into testmx, or TestMX/testmx_c.so (TestMX/build.sh)
+   for another Lua built the same way.
 
    What is modelled (see the TestMitter API inventory doc for the evidence):
    - Device profiles: version, device name, emulator flag, screen and
@@ -93,7 +95,7 @@ local function cmodule(name)
    local open, err = package.loadlib(lib, "luaopen_" .. name)
    if not open then
       error("TestMitter: can't load " .. name .. " from " .. lib ..
-	    " (run TestMX/build.sh, or use the testmx program): " .. tostring(err))
+	    " (use the testmx program, TestMX/build-testmx.sh; or build it for this Lua, TestMX/build.sh): " .. tostring(err))
    end
    return open()
 end

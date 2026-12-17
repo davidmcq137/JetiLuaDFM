@@ -99,13 +99,13 @@ are skipped under TestMitter and counted as *skipped*, never passed.
      On Windows, build and run it in MSYS2 (MINGW64, with gcc and
      diffutils). `.github/workflows/testmx.yml` builds it and runs the
      suite on all three systems; each run keeps the three programs.
-   - **A desktop Lua built the same way**, e.g.
-     `~/lua-5.3.1-Jeti-typefix/src/lua` (CI builds the same Lua; see
-     `.github/workflows/main.yml`), plus the C helper below.
-2. **The C helper** (desktop Lua only; `testmx` has it built in). Build it
-   once, and again whenever that Lua changes:
+   - **A desktop Lua 5.3.1 you built yourself** with those two settings
+     (it must export the C API and have `package.loadlib`), plus the C
+     helper below.
+2. **The C helper** (your own Lua only; `testmx` has it built in). Build
+   it once, and again whenever that Lua changes:
    ```sh
-   sh TestMX/build.sh            # makes TestMX/testmx_c.so (gitignored)
+   sh TestMX/build.sh <lua-src-dir>   # makes TestMX/testmx_c.so (gitignored)
    ```
    It supplies GPS maths in doubles (as the TX does), the wall clock,
    sleep, the folder calls behind the file layers, and `json`: the real
@@ -113,7 +113,7 @@ are skipped under TestMitter and counted as *skipped*, never passed.
 3. **App links.** Apps load from `Apps/<App>.lua`, a gitignored link to
    the app's folder. `run-tests.sh` makes the ones it needs; for others:
    ```sh
-   ln -s DFM-Maps/DFM-Maps.lua DFM-Maps.lua
+   ln -s DFM-Batt/DFM-Batt.lua DFM-Batt.lua
    ```
 
 ### 2.2 Run the whole suite
@@ -121,22 +121,21 @@ are skipped under TestMitter and counted as *skipped*, never passed.
 From the emulator folder (the parent of `Apps/`):
 
 ```sh
-cd ~/.config/JETI-Studio/Emulator
-Apps/TestMX/test/run-tests.sh            # optional argument: path to a lua
+cd <the emulator folder>
+Apps/TestMX/test/run-tests.sh   # optional argument: path to a lua (default Apps/TestMX/testmx)
 ```
 
-Each test prints `PASS:` or `FAIL:`. The exit code is the number of
-failures. CI (`.github/workflows/main.yml`) runs the same script on every
-push to dev, beta and master, and on pull requests. A push to beta or
-master deploys only if the tests pass.
+Each test prints `PASS:` or `FAIL:`, or `SKIP:` for an app that isn't in
+this copy. The exit code is the number of failures. CI runs the same
+script (`.github/workflows/`).
 
 ### 2.3 Run one script under TestMitter
 
 ```sh
-cd ~/.config/JETI-Studio/Emulator
-~/lua-5.3.1-Jeti-typefix/src/lua Apps/TestMX/testmx-uid.lua \
-    --app DFM-Maps --script nofly-test.jsn \
-    --fixture maps-bds458 --model TestMX
+cd <the emulator folder>
+Apps/TestMX/testmx Apps/TestMX/testmx-uid.lua \
+    --app DFM-Batt --script jungmeister.jsn --model TestMX \
+    --sensor SensorL --fixture batt-jungmeister
 ```
 
 The console shows every log line (`[UID] ...`), then the
@@ -497,7 +496,7 @@ step FAILed, any app check failed, or the script didn't finish.
 - **`testmx.lua` directly** loads apps, runs their init, then runs them
   for `-t` seconds and prints the report:
   ```sh
-  ~/lua-5.3.1-Jeti-typefix/src/lua Apps/TestMX/testmx.lua -p ds24-508 -t 2 EnvDump
+  Apps/TestMX/testmx Apps/TestMX/testmx.lua -p ds24-508 -t 2 EnvDump
   ```
   This runs **without** file layers: apps read and write the real files.
   That's fine for tools like EnvDump, GpsTest and FontDump, which write
@@ -653,8 +652,10 @@ hold in both (checked by JsonProbe against the emulator):
 
 ## 7. The current suite
 
-`TestMX/test/run-tests.sh` runs 52 tests (2026-12-08). The emulator
-profile is `emu-ds24ii-606` unless another is named.
+`TestMX/test/run-tests.sh` runs 56 tests (2026-12-16). The emulator
+profile is `emu-ds24ii-606` unless another is named. JetiLuaTest, the
+released copy of the tools, has only the first four checks and DFM-Batt
+(25 tests); the other apps' tests print `SKIP:` there.
 
 | Test | Checks |
 |---|---|
@@ -675,6 +676,7 @@ profile is `emu-ds24ii-606` unless another is named.
 | DFM-Dial `warn-roundtrip`, `upgrade-113` | "no warning" saves as `false`, never `null` (1.14), across two restarts (`restartApp`); a 1.13 file with `[null,5]` (fixture `dial-113`) loads, runs and is saved clean |
 | DFM-Batt `flight`, `f1-model-group`, `hidden-pack`, `clr-pack`, `double-select`, `delete-group`, `upgrade-25`, `group-moved` | a whole flight with SensorE's IBP (the battery choice opens when the RX appears: a parent-0 form), one test per bug fixed in 2.6, and 2.5 files (fixtures `batt-25`, `batt-moved`) loading with every pack and cycle count kept |
 | DFM-Batt `many-flights`, `two-models`, `reselect`, `clear-all`, `clear-groups` | a pilot's day on fixture `batt-26`: three flights with the TX off and on between (one cycle per chosen pack, nothing else changes), two models taking turns with the shared table (`restartApp` with `model`), and the Settings links, reopened with `openForm` |
+| DFM-Batt `jungmeister` | a real flight: SensorL replays Harry Curzon's Jungmeister (fixture `batt-jungmeister`, MUI-75, 3792 mAh); each warning once, when the log crosses it, and the MUI-75's ID saved |
 | DFM-InsP `seq-stale-target`, `seq-new-entry`, `seq-image-change`, `panel-list`, `bad-settings` | the panel sequencer, panel numbering through adds and deletes, image changes, and a bad settings file (fixtures `insp-aaa`, `insp-bad`) |
 | DFM-InsP `var-units`, `virtual-gauge` | Lua variables from sensors in the default units; virtual gauges without a radius, and the gauges after them (fixtures `insp-units`, `insp-vgauge`) |
 

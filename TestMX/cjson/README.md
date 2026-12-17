@@ -10,8 +10,9 @@ see `JsonProbe/jsonprobe-emu606.txt`. Examples:
 - `NULL` is invalid JSON
 
 So TestMitter uses the real library, unchanged, rather than a Lua imitation.
-`TestMX/build.sh` compiles these files into `testmx_c.so`, and
-`testmx.lua` opens them with `luaopen_cjson`.
+`TestMX/build-testmx.sh` builds them into the testmx program
+(`TestMX/build.sh` into `testmx_c.so`, for another Lua), and `testmx.lua`
+opens them with `luaopen_cjson`.
 
 Source: https://github.com/mpx/lua-cjson, tag 2.1.0
 (commit 4bc5e917c8cd5fc2f6b217512ef530007529322f). Files copied unchanged:

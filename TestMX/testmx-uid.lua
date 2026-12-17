@@ -12,8 +12,9 @@
    (M-*.jsn, maps, logs, selection.jsn ...) is neither seen nor changed.
 
    Run from the parent of Apps (the Emulator folder):
-     ~/lua-5.3.1-Jeti-typefix/src/lua Apps/TestMX/testmx-uid.lua \
-        --app DFM-Maps --script maps-smoke.jsn --fixture maps-bds458 --model TestMX
+     Apps/TestMX/testmx Apps/TestMX/testmx-uid.lua \
+        --app DFM-Batt --script jungmeister.jsn --model TestMX \
+        --sensor SensorL --fixture batt-jungmeister
    --fixture takes several, comma-separated, e.g. maps-tri,maps-bds458: a
    file in an earlier one hides the same file in a later one (settings
    presets first, then the field data).

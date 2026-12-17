@@ -1,8 +1,9 @@
 #!/bin/sh
 # TestMitter acceptance tests. Run from the parent of Apps (the Emulator folder):
-#   Apps/TestMX/test/run-tests.sh [path-to-JETI-like-lua]
-# (default ~/lua-5.3.1-Jeti-typefix/src/lua; CI builds the same Lua).
-# Build TestMX/testmx_c.so first (TestMX/build.sh).
+#   Apps/TestMX/test/run-tests.sh [path-to-lua]
+# (default Apps/TestMX/testmx, the testmx program: TestMX/build-testmx.sh).
+# Another Lua 5.3.1 built with LUA_32BITS and LUA_FLOORN2I works too, with
+# TestMX/testmx_c.so built for it (TestMX/build.sh).
 # Tests: GpsTest on the emulator and DS-24 5.08 profiles, EnvDump and FontDump
 # on those and the DS-16 5.06 profile, JsonProbe against the emulator's json,
 # against the measured outputs, the DFM-TimG UIDriver scripts with DFM-HUD (SensorL replays
@@ -14,7 +15,8 @@
 # Exit code: the number of failed tests.
 #
 # Coded by Claude Code with guidance from D. McQueeney
-LUA=${1:-$HOME/lua-5.3.1-Jeti-typefix/src/lua}
+LUA=${1:-$PWD/Apps/TestMX/testmx}
+[ -z "$1" ] && [ -f "$LUA.exe" ] && LUA=$LUA.exe
 T=Apps/TestMX/test
 fails=0
 # (not TMP: on Windows MSYS2 takes /tmp from TMP, so changing it moves /tmp)
