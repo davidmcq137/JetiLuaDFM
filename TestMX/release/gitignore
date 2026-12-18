@@ -1,6 +1,8 @@
-# JetiLuaTest: the testmx program and what its build downloads
+# JetiLuaTest: the testmx and jeti-lc programs and what their build downloads
 TestMX/testmx
 TestMX/testmx.exe
+TestMX/jeti-lc
+TestMX/jeti-lc.exe
 TestMX/build/
 TestMX/testmx_c.so
 # the emulator's top-level app links (run-tests.sh makes and removes them)

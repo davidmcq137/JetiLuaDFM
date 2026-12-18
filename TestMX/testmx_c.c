@@ -18,8 +18,9 @@
    Two ways to build it:
    - TestMX/build.sh: testmx_c.so, loaded by a desktop Lua with
      package.loadlib("Apps/TestMX/testmx_c.so", "luaopen_testmx_c")
-   - TestMX/build-testmx.sh: one program, testmx, made from stock Lua 5.3.1
-     with this file and Lua CJSON linked in (Linux, macOS, Windows/MinGW)
+   - TestMX/build-testmx.sh: one program, testmx, made from Lua 5.3.1 with
+     JETI model's changes (jeti-lua.patch), this file and Lua CJSON linked
+     in (Linux, macOS, Windows/MinGW)
 
    Coded by Claude Code with guidance from D. McQueeney
 */

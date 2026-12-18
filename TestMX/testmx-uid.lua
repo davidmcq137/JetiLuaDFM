@@ -22,7 +22,9 @@
    --form <label pattern> (default the app), --minutes n (TX time, default 20),
    --model <name> (system.getProperty("Model")), --model-file <file>
    (getProperty("ModelFile"), a file in Model/ or a fixture's Model/), --seed n, --keep (keep and
-   print the run folder), --trace (log every file access), --out <file>
+   print the run folder), --trace (log every file access), --lc (run the
+   app and its modules as stripped bytecode, as the transmitter runs the .lc
+   files jeti-lc makes; --lc-g keeps debug info, as jeti-lc -g), --out <file>
    (copy the result log there), --also A[,B] (more apps, loaded and
    started after the target, e.g. --also DFM-HUD), --controls P5=-0.5,SA=-1
    (stick, slider and switch positions -1..1; unset ones read 0),
@@ -103,6 +105,8 @@ while i <= #arg do
       o.serial = o.serial or {}
       o.serial[#o.serial + 1] = {port = port, dev = dev}
       i = i + 1
+   elseif a == "--lc" then o.lc = "strip"
+   elseif a == "--lc-g" then o.lc = "debug"
    elseif a == "--keep" then o.keep = true
    elseif a == "--trace" then o.trace = true
    else io.stderr:write("testmx-uid: unknown option " .. a .. "\n"); os.exit(2) end
@@ -117,7 +121,8 @@ local RESULT = "Apps/" .. o.app .. "/UIDriver/result.log"
 
 local ok, code = pcall(function()
    FW.setup{profile = o.profile, seed = o.seed, fixture = o.fixture, sandbox = true,
-	    model = o.model, modelFile = o.modelFile, keep = o.keep, trace = o.trace}
+	    model = o.model, modelFile = o.modelFile, keep = o.keep, trace = o.trace,
+	    lcApps = o.lc and {[o.app] = o.lc}}
    FW.writeFile("Apps/UIDriver/selection.jsn", string.format(
       '{"app":"%s","script":"%s","mode":"play","unattended":true}', o.app, o.script))
    if o.controls then FW.controls = o.controls end

@@ -1,11 +1,12 @@
 name: TestMitter builds
-# JetiLuaTest: builds testmx (TestMX/build-testmx.sh: stock Lua 5.3.1 from
-# lua.org with LUA_32BITS and LUA_FLOORN2I, TestMitter's C helper and Lua
-# CJSON linked in) on Linux, macOS and Windows, runs the test suite with it
-# on each, and keeps each program as a downloadable artifact. The Linux
-# program is static, so it runs on any x86-64 Linux. A pushed tag v* also
-# makes a draft GitHub Release with the three programs and their SHA-256
-# sums attached; check it, add notes and publish it by hand.
+# JetiLuaTest: builds testmx and jeti-lc (TestMX/build-testmx.sh: Lua 5.3.1
+# from lua.org with JETI model's changes, TestMX/jeti-lua.patch, published
+# with their permission; testmx has TestMitter's C helper and Lua CJSON
+# linked in) on Linux, macOS and Windows, runs the test suite with them on
+# each, and keeps the programs as downloadable artifacts. The Linux
+# programs are static, so they run on any x86-64 Linux. A pushed tag v*
+# also makes a draft GitHub Release with the six programs and their
+# SHA-256 sums attached; check it, add notes and publish it by hand.
 #
 # Coded by Claude Code with guidance from D. McQueeney
 on:
@@ -42,9 +43,10 @@ jobs:
           msystem: MINGW64
           path-type: inherit
           # diffutils: cmp/diff for the tests. Without it, Git for Windows'
-          # copies (on the inherited PATH) run under their own /tmp
-          install: mingw-w64-x86_64-gcc diffutils
-      - name: Build testmx from stock Lua 5.3.1
+          # copies (on the inherited PATH) run under their own /tmp.
+          # patch: build-testmx.sh applies jeti-lua.patch
+          install: mingw-w64-x86_64-gcc diffutils patch
+      - name: Build testmx and jeti-lc (Lua 5.3.1 + jeti-lua.patch)
         run: |
           [ "$RUNNER_OS" = Linux ] && export TESTMX_STATIC=1
           CC=gcc Emulator/Apps/TestMX/build-testmx.sh
@@ -54,7 +56,7 @@ jobs:
           exe=Apps/TestMX/testmx
           [ -f "$exe.exe" ] && exe="$exe.exe"
           Apps/TestMX/test/run-tests.sh "$PWD/$exe"
-      - name: Keep the program
+      - name: Keep the programs
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -62,9 +64,11 @@ jobs:
           path: |
             Emulator/Apps/TestMX/testmx
             Emulator/Apps/TestMX/testmx.exe
+            Emulator/Apps/TestMX/jeti-lc
+            Emulator/Apps/TestMX/jeti-lc.exe
           if-no-files-found: ignore
   release:
-    # a tag v*: a draft release with the three programs
+    # a tag v*: a draft release with the six programs
     if: startsWith(github.ref, 'refs/tags/v')
     needs: testmx
     runs-on: ubuntu-latest
@@ -80,7 +84,10 @@ jobs:
           cp testmx-Linux/testmx out/testmx-linux-x86_64
           cp testmx-macOS/testmx out/testmx-macos-arm64
           cp testmx-Windows/testmx.exe out/testmx-windows-x86_64.exe
+          cp testmx-Linux/jeti-lc out/jeti-lc-linux-x86_64
+          cp testmx-macOS/jeti-lc out/jeti-lc-macos-arm64
+          cp testmx-Windows/jeti-lc.exe out/jeti-lc-windows-x86_64.exe
           (cd out && sha256sum * > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
             --draft --title "JetiLuaTest $GITHUB_REF_NAME" \
-            --notes "testmx for Linux (x86-64, static), macOS (Apple silicon) and Windows (x86-64). Notes to follow."
+            --notes "testmx and jeti-lc for Linux (x86-64, static), macOS (Apple silicon) and Windows (x86-64). Notes to follow."

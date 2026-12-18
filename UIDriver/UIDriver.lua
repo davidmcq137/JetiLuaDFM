@@ -62,7 +62,7 @@
 local appName = "UIDriver"
 -- on the date scheme of the other apps: major.minor.MMDDx, a new letter
 -- for every push that changes this file
-local appVersion = "0.2.1208a"
+local appVersion = "0.2.1218a"
 
 -- Emulator only. On a transmitter UIDriver would wrap every app's
 -- functions and could feed a chosen app fake controls and sensors,
@@ -312,7 +312,9 @@ end
 -- the app whose Lua code made the call that reached the wrapper this is
 -- used in: the first Lua frame from level 3 up (1 is this function, 2 the
 -- wrapper; C frames such as pcall are skipped), or from "from" when
--- called through a helper. nil if it can't be told
+-- called through a helper. nil if it can't be told. Code with no debug
+-- info (a stripped .lc, as jeti-lc makes by default) counts as the
+-- target's, as in callerIsTarget: the test tools are loaded as source
 local function callerApp(from)
    if not (debug and debug.getinfo) then return nil end
    from = from or 3
@@ -321,6 +323,7 @@ local function callerApp(from)
       if not info then return nil end
       if info.what ~= "C" then
 	 local src = info.source or ""
+	 if src == "=?" and cfg.target and cfg.target ~= "" then return cfg.target end
 	 if src == "" or src == "=?" then return nil end
 	 return appOfSource(src) or false
       end

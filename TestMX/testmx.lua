@@ -81,6 +81,16 @@ local base = {}              -- what every app environment starts from
 local rio, ros, rdebug, rstring, rmath, rtable = io, os, debug, string, math, table
 local sethook, traceback = rdebug.sethook, rdebug.traceback
 local hostPrint, hostLoadfile, hostLoad = print, loadfile, load
+local hostDump = string.dump
+
+-- load a .lua as the transmitter would load its .lc: compile it, dump the
+-- bytecode (JETI's format: testmx is built on JETI's Lua, as jeti-lc is),
+-- and load that back. strip: drop debug info, as jeti-lc does by default
+local function loadAsLc(path, env, strip)
+   local f, err = hostLoadfile(path, "t")
+   if not f then return nil, err end
+   return hostLoad(hostDump(f, strip), "=" .. path, "b", env)
+end
 local fmt, floor = rstring.format, rmath.floor
 local pack, unpack = rtable.pack, rtable.unpack
 
@@ -1407,6 +1417,13 @@ local function makeEnv(app)
       return hostLoadfile(r, mode or "bt", e or env)
    end
    env.loadfile = lf
+   -- a module for require: with --lc, a .lua module runs as bytecode too
+   local function lmod(p)
+      if app.lc and p:sub(-4) == ".lua" then
+	 return loadAsLc(readPath(p), env, app.lc == "strip")
+      end
+      return lf(p)
+   end
    env.load = function(s, name, mode, e) return hostLoad(s, name, mode or "bt", e or env) end
    env.dofile = function(p) local f = assert(lf(p)); return f() end
    -- require loads modules into the app's own globals
@@ -1419,7 +1436,7 @@ local function makeEnv(app)
 	 if readPath(c) then path = c; break end
       end
       if not path then error("module '" .. name .. "' not found", 2) end
-      local f = assert(lf(path))
+      local f = assert(lmod(path))
       local r = f(name)
       if r == nil then r = true end
       loaded[name] = r
@@ -1459,6 +1476,7 @@ function FW.setup(opts)
    if not (C.collate and C.collate(P.collate)) and not ros.setlocale(P.collate, "collate") then
       fwlog("can't set collation " .. P.collate .. "; string order may differ from the device")
    end
+   P.lcApps = opts.lcApps   -- {App = "strip" | "debug"}: see FW.load
    if opts.model then props.Model = opts.model end
    -- getProperty("ModelFile"): the model's file in Model/ ("0001Aaa.jsn"),
    -- which apps like DFM-SWT read. Model/ is outside Apps/, so it's read in
@@ -1474,13 +1492,18 @@ function FW.profile() return P end
 local function loadChunk(app)
    local name = app.name
    app.env = makeEnv(app)
-   local path
-   for _, ext in ipairs({".lua", ".lc"}) do
-      local f = rio.open("Apps/" .. name .. ext)
-      if f then f:close(); path = "Apps/" .. name .. ext; break end
+   local path, ext
+   for _, e in ipairs({".lua", ".lc"}) do
+      local f = rio.open("Apps/" .. name .. e)
+      if f then f:close(); path = "Apps/" .. name .. e; ext = e; break end
    end
    if not path then error("TestMitter: no Apps/" .. name .. ".lua or .lc") end
-   local chunk, err = hostLoadfile(path, "bt", app.env)
+   local chunk, err
+   if app.lc and ext == ".lua" then
+      chunk, err = loadAsLc(path, app.env, app.lc == "strip")
+   else
+      chunk, err = hostLoadfile(path, "bt", app.env)
+   end
    if not chunk then error("TestMitter: " .. err) end
    app.t = call(app, "load", chunk)
    if type(app.t) ~= "table" then
@@ -1496,6 +1519,9 @@ end
 function FW.load(names)
    for _, name in ipairs(names) do
       local app = {name = name, index = #apps + 1, forms = {}, tels = {}, saved = {}}
+      -- --lc: this app (and its modules) run as bytecode, as from .lc files
+      app.lc = P.lcApps and P.lcApps[name]
+      if app.lc then fwlog(name .. " runs as bytecode (" .. (app.lc == "strip" and "stripped" or "debug info kept") .. ")") end
       apps[#apps + 1] = app
       appByName[name] = app
       loadChunk(app)

@@ -4,7 +4,7 @@ JetiLuaTest lets you test a JETI transmitter Lua app on your computer
 without a person at the keys. You can run it unattended, faster than
 real time, on Linux, macOS and Windows, and in CI on every push.
 
-It has four parts:
+It has four parts, plus a compiler:
 
 - **TestMitter** (`TestMX/`) is a fake DC/DS firmware written in Lua. It
   loads your app and calls `init`, `loop` and the form and telemetry
@@ -19,6 +19,8 @@ It has four parts:
   GPS flight simulator. You choose the values in a config file.
 - **SensorL** (`SensorL/`) gives your app a real flight instead, by
   replaying a transmitter log file.
+- **jeti-lc** makes `.lc` files for the transmitter: drop in a `.lua`,
+  get the `.lc` next to it. See "Making .lc files" below.
 
 UIDriver, SensorE and SensorL are ordinary Lua apps. The same scripts
 also run in the JETI Studio emulator, where you can watch them.
@@ -73,21 +75,24 @@ DFM-Batt has 13 more scripts that use SensorE:
 
 ### 1. Get the `testmx` program
 
-`testmx` is stock Lua 5.3.1 from lua.org. It is built with the two
-settings that make it count like a JETI transmitter: `LUA_32BITS`
-(32-bit integers and floats) and `LUA_FLOORN2I` (so `0.5 == 0` is
-true). TestMitter's C helper and Lua CJSON are built in.
+`testmx` is Lua 5.3.1 from lua.org with JETI model's changes, published
+with their permission. It counts like a JETI transmitter: 32-bit
+integers and floats, and `0.5 == 0` is true. It also reads and writes
+the transmitter's `.lc` format. TestMitter's C helper and Lua CJSON are
+built in.
 
 - **Download it** from this repo's Releases page:
   - `testmx-linux-x86_64`: any 64-bit Intel or AMD Linux (static)
   - `testmx-macos-arm64`: Macs with Apple silicon
   - `testmx-windows-x86_64.exe`: 64-bit Windows
 
-  `SHA256SUMS.txt` holds the checksums. You'll rename the file in step 2.
-  On macOS, a file downloaded with a browser is quarantined. Clear the
-  flag once with `xattr -d com.apple.quarantine testmx` after renaming.
-- **Or build it** (see "Building testmx" below). On an Intel Mac, build
-  it.
+  The `jeti-lc-*` files next to them are the compiler (see "Making .lc
+  files"). `SHA256SUMS.txt` holds the checksums. You'll rename the file
+  in step 2. On macOS, a file downloaded with a browser is quarantined.
+  Clear the flag once with `xattr -d com.apple.quarantine testmx` after
+  renaming.
+- **Or build it** (see "Building testmx and jeti-lc" below). On an
+  Intel Mac, build it.
 
 ### 2. Lay out the folders
 
@@ -162,9 +167,36 @@ The full guide is [`TestMX/README.md`](TestMX/README.md). It covers:
 - several apps at once
 - faking hardware on a serial port
 - the virtual clock
+- testing your app as the transmitter runs its `.lc`
 - adding the tests to CI
 - what TestMitter doesn't model, such as pixels and real telemetry
   timing
+
+## Making .lc files
+
+`jeti-lc` compiles an app to a `.lc` file for the transmitter. Its output
+is byte for byte what JETI's own compiler makes; the test suite checks
+that on every run.
+
+```sh
+jeti-lc DFM-Batt.lua        # writes DFM-Batt.lc next to it
+jeti-lc DFM-Batt/           # every .lua in the folder
+jeti-lc -g DFM-Batt.lua     # keep debug info
+```
+
+- **Stripped by default.** The `.lc` is smaller and uses less of the
+  transmitter's memory, but error messages have no line numbers. `-g`
+  keeps the debug info, for apps where you want line numbers in errors.
+- **Safe.** Each `.lc` is loaded back before it's written, a `.lua` is
+  never overwritten, and a syntax error names the file and line.
+- **Windows:** drop `.lua` files or a folder on `jeti-lc.exe`.
+
+Rename the download to `jeti-lc` (`jeti-lc.exe` on Windows) and, on
+Linux and macOS, `chmod +x` it, as for `testmx`.
+
+To test your app the way the transmitter runs its `.lc`, add `--lc` to
+`testmx-uid.lua` (`--lc-g` for debug info kept). The suite runs the
+Jungmeister flight both ways.
 
 ## How close to a real transmitter?
 
@@ -179,15 +211,13 @@ The full guide is [`TestMX/README.md`](TestMX/README.md). It covers:
 - **Not modelled.** Pixels: TestMitter knows what an app draws, not what
   it looks like. Real telemetry timing. Calibrated CPU cost: CPU use is
   reported, not failed.
-- **No `.lc` files.** JetiLuaTest tests your app as `.lua` source.
-  Compiling for a transmitter needs JETI's compiler. `.lc` files written
-  by `testmx` (for example with `string.dump`) won't load on a
-  transmitter.
+- **Bytecode.** `testmx` and `jeti-lc` use JETI's Lua, so `.lc` files
+  are in the transmitter's format.
 
-## Building testmx
+## Building testmx and jeti-lc
 
-You need a C compiler and `sh`. On Windows, use MSYS2 (MINGW64) with
-`gcc` and `diffutils`.
+You need a C compiler, `sh` and `patch`. On Windows, use MSYS2 (MINGW64)
+with `gcc`, `diffutils` and `patch`.
 
 ```sh
 sh Apps/TestMX/build-testmx.sh
@@ -195,18 +225,23 @@ sh Apps/TestMX/build-testmx.sh
 
 This does the following:
 1. It downloads lua-5.3.1 from lua.org and checks its SHA-256.
-2. It compiles it unchanged, except for the two settings above.
-3. It links in TestMitter's C helper and Lua CJSON.
-4. It checks the result.
+2. It applies JETI model's changes, `TestMX/jeti-lua.patch`: 32-bit
+   numbers, the transmitter's bytecode format and its type numbers.
+   The patch is short and says what each change is for.
+3. It links TestMitter's C helper and Lua CJSON into `testmx`, and
+   builds `jeti-lc`.
+4. It checks the results.
 
-The script needs nothing from JETI. Its output is `TestMX/testmx`
-(`testmx.exe` on Windows). `.github/workflows/testmx.yml` builds and
-tests it on all three systems.
+The output is `TestMX/testmx` and `TestMX/jeti-lc` (`.exe` on Windows).
+`.github/workflows/testmx.yml` builds and tests them on all three
+systems.
 
 ## Licence and credits
 
 MIT, see [LICENSE](LICENSE). Lua CJSON (`TestMX/cjson`) is MIT under its
-own licence. Lua 5.3.1 is MIT and is downloaded when you build.
+own licence. Lua 5.3.1 is MIT and is downloaded when you build. JETI
+model's changes to it (`TestMX/jeti-lua.patch`) are published with their
+permission, with thanks.
 
 The Jungmeister flight log is Harry Curzon's, used with his
 permission.

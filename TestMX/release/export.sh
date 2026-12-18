@@ -11,7 +11,8 @@
 #      to run if any of them has uncommitted changes (-f exports anyway and
 #      marks the export "dirty").
 #   2. Adds this folder's release files: README.md, LICENSE, .gitignore
-#      (from gitignore) and .github/workflows/testmx.yml.
+#      (from gitignore), .gitattributes (from gitattributes) and
+#      .github/workflows/testmx.yml.
 #   3. Writes EXPORTED.txt: the source commit and the list of files.
 #   4. Copies them into the clone. A file the previous export listed (in
 #      its EXPORTED.txt) and this one doesn't is removed there; nothing else
@@ -71,6 +72,7 @@ fi
 tar -cf - -T "$LIST" | tar -xf - -C "$DEST"
 cp "$REL/README.md" "$REL/LICENSE" "$DEST/"
 cp "$REL/gitignore" "$DEST/.gitignore"
+cp "$REL/gitattributes" "$DEST/.gitattributes"
 mkdir -p "$DEST/.github/workflows"
 cp "$REL/testmx.yml" "$DEST/.github/workflows/testmx.yml"
 {

@@ -1,0 +1,108 @@
+JETI model's changes to stock Lua 5.3.1 (lua.org), as used on JETI DC/DS
+transmitters. Published with JETI model's permission.
+
+- ldump.c, lundump.c: bytecode stores string sizes as int (4 bytes), not
+  size_t, so .lc files match the transmitter on a 64-bit computer
+- lua.h: JETI's type numbers (adds the ROM table and light function types)
+- luaconf.h: 32-bit integers and floats; float-to-integer floors
+- ltm.c: type() names in lua.h's order (needed for the type numbers above;
+  added by us)
+
+build-testmx.sh applies this to the downloaded lua-5.3.1 source:
+   patch -p1 -d lua-5.3.1 < jeti-lua.patch
+
+--- a/src/ldump.c
++++ b/src/ldump.c
+@@ -74,7 +74,7 @@
+   if (s == NULL)
+     DumpByte(0, D);
+   else {
+-    size_t size = tsslen(s) + 1;  /* include trailing '\0' */
++    int size = tsslen(s) + 1;  /* include trailing '\0' */
+     const char *str = getstr(s);
+     if (size < 0xFF)
+       DumpByte(cast_int(size), D);
+@@ -187,7 +187,7 @@
+   DumpByte(LUAC_FORMAT, D);
+   DumpLiteral(LUAC_DATA, D);
+   DumpByte(sizeof(int), D);
+-  DumpByte(sizeof(size_t), D);
++  DumpByte(sizeof(int), D);
+   DumpByte(sizeof(Instruction), D);
+   DumpByte(sizeof(lua_Integer), D);
+   DumpByte(sizeof(lua_Number), D);
+--- a/src/lundump.c
++++ b/src/lundump.c
+@@ -87,7 +87,7 @@
+ 
+ 
+ static TString *LoadString (LoadState *S) {
+-  size_t size = LoadByte(S);
++  int size = LoadByte(S);
+   if (size == 0xFF)
+     LoadVar(S, size);
+   if (size == 0)
+@@ -237,7 +237,7 @@
+     error(S, "format mismatch in");
+   checkliteral(S, LUAC_DATA, "corrupted");
+   checksize(S, int);
+-  checksize(S, size_t);
++  checksize(S, int);
+   checksize(S, Instruction);
+   checksize(S, lua_Integer);
+   checksize(S, lua_Number);
+--- a/src/ltm.c
++++ b/src/ltm.c
+@@ -28,7 +28,9 @@
+ 
+ LUAI_DDEF const char *const luaT_typenames_[LUA_TOTALTAGS] = {
+   "no value",
+-  "nil", "boolean", udatatypename, "number",
++  /* JETI's lua.h adds LUA_TROTABLE (2) and LUA_TLIGHTFUNCTION (3) after
++     LUA_TBOOLEAN, so the names must follow lua.h's order (eLua names) */
++  "nil", "boolean", "romtable", "lightfunction", udatatypename, "number",
+   "string", "table", "function", udatatypename, "thread",
+   "proto" /* this last case is used for tests only */
+ };
+--- a/src/luaconf.h
++++ b/src/luaconf.h
+@@ -33,8 +33,10 @@
+ ** ensure that all software connected to Lua will be compiled with the
+ ** same configuration.
+ */
+-/* #define LUA_32BITS */
++#define LUA_32BITS
+ 
++/* JETI: float-to-integer conversions floor (0.5 == 0 is true) */
++#define LUA_FLOORN2I 1
+ 
+ /*
+ @@ LUA_USE_C89 controls the use of non-ISO-C89 features.
+--- a/src/lua.h
++++ b/src/lua.h
+@@ -63,15 +63,17 @@
+ 
+ #define LUA_TNIL		0
+ #define LUA_TBOOLEAN		1
+-#define LUA_TLIGHTUSERDATA	2
+-#define LUA_TNUMBER		3
+-#define LUA_TSTRING		4
+-#define LUA_TTABLE		5
+-#define LUA_TFUNCTION		6
+-#define LUA_TUSERDATA		7
+-#define LUA_TTHREAD		8
++#define LUA_TROTABLE            2
++#define LUA_TLIGHTFUNCTION      3
++#define LUA_TLIGHTUSERDATA	4
++#define LUA_TNUMBER		5
++#define LUA_TSTRING		6
++#define LUA_TTABLE		7
++#define LUA_TFUNCTION		8
++#define LUA_TUSERDATA		9
++#define LUA_TTHREAD		10
+ 
+-#define LUA_NUMTAGS		9
++#define LUA_NUMTAGS		11
+ 
+ 
+ 

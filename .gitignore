@@ -121,7 +121,11 @@ DFM-Maps/prof.log
 TestMX/testmx_c.so
 TestMX/testmx
 TestMX/testmx.exe
+TestMX/jeti-lc
+TestMX/jeti-lc.exe
 TestMX/build/
+# jeti-lc's reference files, made by JETI's luac (see lc-sample.lua)
+!TestMX/test/lc-sample*.lc
 
 # TestMitter test data is committed, whatever its file names (M-*.jsn ...)
 !TestMX/fixtures/**

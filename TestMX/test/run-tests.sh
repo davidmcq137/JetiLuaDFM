@@ -265,12 +265,14 @@ rd upgrade-113 "--fixture dial-113"
 # kept over a restart), one test per bug fixed in 2.6, and upgrades from 2.5
 # files (fixtures batt-25: cycle histories and a group wiped to 0; batt-moved:
 # a group moved up by a deletion, found by name)
+# (with --lc in the options the app runs as bytecode: "as .lc" in the name)
+asLc() { case "$1" in *--lc-g*) echo " (as .lc, -g)" ;; *--lc*) echo " (as .lc)" ;; esac; }
 rb() {
    has DFM-Batt || { [ "$1" = flight ] && skip DFM-Batt; return; }
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-Batt --script $1.jsn --model TestMX $2 > $WORK/$1 2>&1; then
-      ok "DFM-Batt $1: $(grep '^==== DONE' $WORK/$1)"
+      ok "DFM-Batt $1$(asLc "$2"): $(grep '^==== DONE' $WORK/$1)"
    else
-      bad "DFM-Batt $1"; grep -v '^\[UID\]' $WORK/$1 | tail -30
+      bad "DFM-Batt $1$(asLc "$2")"; grep -v '^\[UID\]' $WORK/$1 | tail -30
    fi
 }
 for t in flight f1-model-group hidden-pack clr-pack double-select delete-group; do rb $t; done
@@ -284,6 +286,9 @@ for t in many-flights two-models reselect clear-all clear-groups; do rb $t "--fi
 # in 10 minutes) from fixture batt-jungmeister; both warnings at the log
 # times the pack crosses them, neither early or twice, and one cycle counted
 rb jungmeister "--sensor SensorL --fixture batt-jungmeister"
+# the same flight with DFM-Batt as stripped bytecode, as jeti-lc makes it
+# for the transmitter (testmx is built on JETI's Lua, so it's the TX format)
+rb jungmeister "--sensor SensorL --fixture batt-jungmeister --lc"
 
 # DFM-InsP's sequencer after panel edits, on the insp-aaa fixture (settings
 # with 2 panels and 2 old sequencer entries naming panels that are gone)
@@ -291,20 +296,57 @@ ip() {
    has DFM-InsP || { [ "$1" = seq-stale-target ] && skip DFM-InsP; return; }
    if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-InsP --script $1.jsn \
 	--fixture ${2:-insp-aaa} --model TestMX $3 > $WORK/$1 2>&1; then
-      ok "DFM-InsP $1: $(grep '^==== DONE' $WORK/$1)"
+      ok "DFM-InsP $1$(asLc "$3"): $(grep '^==== DONE' $WORK/$1)"
    else
-      bad "DFM-InsP $1"; grep -v '^\[UID\]' $WORK/$1 | tail -30
+      bad "DFM-InsP $1$(asLc "$3")"; grep -v '^\[UID\]' $WORK/$1 | tail -30
    fi
 }
 ip seq-stale-target
 ip seq-new-entry
 ip seq-image-change
 ip panel-list
+# InsP ships as a .lc with debug info kept (the CI's no_strip)
+ip panel-list insp-aaa --lc-g
 ip bad-settings insp-bad,insp-aaa
 # Lua variables from sensors in the default units (km/h airspeed, m/s vario)
 ip var-units insp-units,insp-aaa
 # virtualGauges without a gaugeRadius, and the gauges after them
 ip virtual-gauge insp-vgauge,insp-aaa --no-form
+
+# jeti-lc (built with testmx by build-testmx.sh): its .lc files must be
+# byte for byte what JETI's luac makes (lc-sample.lc: luac -s, the default;
+# lc-sample-g.lc: luac, as jeti-lc -g), and DFM-Batt's folder must compile
+# to JETI bytecode (4-byte string sizes) that loads back in testmx
+JLC=Apps/TestMX/jeti-lc; [ -f $JLC.exe ] && JLC=$JLC.exe
+if [ -f "$JLC" ]; then
+   mkdir $WORK/lcs && cp $T/lc-sample.lua $WORK/lcs/
+   if "$JLC" $WORK/lcs/lc-sample.lua > $WORK/jlcs 2>&1 && cmp $WORK/lcs/lc-sample.lc $T/lc-sample.lc >> $WORK/jlcs 2>&1 &&
+      "$JLC" -g $WORK/lcs/lc-sample.lua >> $WORK/jlcs 2>&1 && cmp $WORK/lcs/lc-sample.lc $T/lc-sample-g.lc >> $WORK/jlcs 2>&1; then
+      ok "jeti-lc: lc-sample.lua stripped and -g, the same bytes as JETI's luac"
+   else
+      bad "jeti-lc: lc-sample.lua"; cat $WORK/jlcs
+   fi
+   if has DFM-Batt; then
+      mkdir $WORK/lc && cp Apps/DFM-Batt/*.lua $WORK/lc/
+      if "$JLC" $WORK/lc/ > $WORK/jlc 2>&1 && cp $WORK/lc/DFM-Batt.lc $WORK/s.lc &&
+         "$JLC" -g $WORK/lc/DFM-Batt.lua >> $WORK/jlc 2>&1 &&
+         cat > $WORK/chk.lua <<'EOF' && "$LUA" $WORK/chk.lua $WORK/s.lc $WORK/lc/DFM-Batt.lc >> $WORK/jlc 2>&1; then
+local function chk(p)
+   local f = assert(io.open(p, "rb")); local b = f:read("a"); f:close()
+   assert(b:byte(14) == 4, p .. ": not JETI bytecode")
+   assert(load(b, p, "b"), p .. ": does not load"); return #b
+end
+local s, g = chk(arg[1]), chk(arg[2])
+assert(g > s, "-g not bigger than stripped")
+EOF
+         ok "jeti-lc: DFM-Batt's folder, stripped and -g, JETI bytecode that loads"
+      else
+         bad "jeti-lc: DFM-Batt"; cat $WORK/jlc
+      fi
+   fi
+else
+   echo "SKIP: jeti-lc (not built here)"
+fi
 
 # warnings that don't fail a test: message boxes too long for a DS-24
 grep -h '^\[FW\] warning:' $WORK/* 2>/dev/null | sort -u | sed 's/^\[FW\] warning: /WARN: /'

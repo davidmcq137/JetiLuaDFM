@@ -1,11 +1,11 @@
 /*
    testmx_init.c: luaL_openlibs for the testmx program
 
-   Used in place of stock Lua's linit.c when TestMX/build-testmx.sh builds
+   Used in place of Lua's linit.c when TestMX/build-testmx.sh builds
    testmx: the same standard libraries, plus TestMitter's C helpers
    (testmx_c) and Lua CJSON (cjson) in package.preload, so testmx.lua finds
-   them without a shared library. Stock Lua 5.3.1's own files are compiled
-   unchanged.
+   them without a shared library. Lua 5.3.1's own files are compiled with
+   only JETI model's changes (jeti-lua.patch).
 
    Coded by Claude Code with guidance from D. McQueeney
 

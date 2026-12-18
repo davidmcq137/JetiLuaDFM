@@ -1,0 +1,4 @@
+# jeti-lc compares its output for this file with the .lc files made by
+# JETI's luac, so it must keep LF line ends on every checkout
+TestMX/test/lc-sample.lua -text
+*.lc binary

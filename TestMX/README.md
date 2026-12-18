@@ -88,16 +88,19 @@ are skipped under TestMitter and counted as *skipped*, never passed.
 1. **A JETI-like Lua.** TestMitter needs Lua 5.3.1 with the TX's numbers:
    `LUA_32BITS` (32-bit integers and floats) and `LUA_FLOORN2I`
    (`0.5 == 0` is true). Either of these works:
-   - **The `testmx` program** (Linux, macOS, Windows): stock Lua 5.3.1
-     from lua.org, compiled unchanged with those two settings, with the C
-     helper and Lua CJSON built in. Use it wherever these docs say `lua`:
+   - **The `testmx` program** (Linux, macOS, Windows): Lua 5.3.1 from
+     lua.org with JETI model's changes (`TestMX/jeti-lua.patch`, published
+     with their permission: those two settings, plus the TX's bytecode
+     format and type numbers), with the C helper and Lua CJSON built in.
+     Use it wherever these docs say `lua`:
      ```sh
      sh TestMX/build-testmx.sh     # downloads lua-5.3.1 (sha256 checked),
-                                   # makes TestMX/testmx (.exe on Windows)
+                                   # applies jeti-lua.patch, makes
+                                   # TestMX/testmx and TestMX/jeti-lc
      Apps/TestMX/test/run-tests.sh "$PWD/Apps/TestMX/testmx"
      ```
-     On Windows, build and run it in MSYS2 (MINGW64, with gcc and
-     diffutils). `.github/workflows/testmx.yml` builds it and runs the
+     On Windows, build and run it in MSYS2 (MINGW64, with gcc, diffutils
+     and patch). `.github/workflows/testmx.yml` builds it and runs the
      suite on all three systems; each run keeps the three programs.
    - **A desktop Lua 5.3.1 you built yourself** with those two settings
      (it must export the C API and have `package.loadlib`), plus the C
@@ -436,7 +439,32 @@ A new device is a Lua module with `new(options)` returning a table with
 callback; they're delivered at the start of the next frame. See the
 header of `testmx.lua` (`FW.serialDevice`) and `devices/engo.lua`.
 
-### 3.9 Adding the test to CI
+### 3.9 Making and testing .lc files
+
+`jeti-lc` (built with `testmx`) compiles apps to `.lc` files for the
+transmitter, byte for byte what JETI's own `luac` makes:
+
+```sh
+Apps/TestMX/jeti-lc Apps/DFM-Batt/DFM-Batt.lua   # writes DFM-Batt.lc next to it
+Apps/TestMX/jeti-lc Apps/DFM-Batt/               # every .lua in the folder
+Apps/TestMX/jeti-lc -g Apps/DFM-InsP/DFM-InsP.lua  # keep debug info
+```
+
+By default debug info is stripped, as `luac -s` (and our CI, for most
+apps): the `.lc` is smaller and uses less memory, but error messages have
+no line numbers. `-g` keeps it, as the CI does for DFM-InsP and DFM-Dial.
+Each `.lc` is loaded back before it is written; a `.lua` is never
+overwritten. On Windows you can drop files or folders on `jeti-lc.exe`.
+
+To test an app as the TX runs its `.lc`, add `--lc` to `testmx-uid.lua`
+(`--lc-g` for debug info kept): the app and its modules are compiled in
+memory, dumped in the TX's format, loaded back and run, so stripping and
+the bytecode loader are in the test. `run-tests.sh` runs DFM-Batt's
+`jungmeister` this way, and DFM-InsP's `panel-list` with `--lc-g`.
+UIDriver counts code with no debug info as the target app's (it can't
+tell whose it is from a file name), so test helpers must stay `.lua`.
+
+### 3.10 Adding the test to CI
 
 Add a block to `TestMX/test/run-tests.sh`, following the existing ones:
 run the runner, call `ok` with the DONE line on success, and on failure
@@ -652,10 +680,10 @@ hold in both (checked by JsonProbe against the emulator):
 
 ## 7. The current suite
 
-`TestMX/test/run-tests.sh` runs 56 tests (2026-12-16). The emulator
+`TestMX/test/run-tests.sh` runs 60 tests (2026-12-18). The emulator
 profile is `emu-ds24ii-606` unless another is named. JetiLuaTest, the
-released copy of the tools, has only the first four checks and DFM-Batt
-(25 tests); the other apps' tests print `SKIP:` there.
+released copy of the tools, has only the first four checks, DFM-Batt and
+`jeti-lc` (28 tests); the other apps' tests print `SKIP:` there.
 
 | Test | Checks |
 |---|---|
@@ -676,9 +704,10 @@ released copy of the tools, has only the first four checks and DFM-Batt
 | DFM-Dial `warn-roundtrip`, `upgrade-113` | "no warning" saves as `false`, never `null` (1.14), across two restarts (`restartApp`); a 1.13 file with `[null,5]` (fixture `dial-113`) loads, runs and is saved clean |
 | DFM-Batt `flight`, `f1-model-group`, `hidden-pack`, `clr-pack`, `double-select`, `delete-group`, `upgrade-25`, `group-moved` | a whole flight with SensorE's IBP (the battery choice opens when the RX appears: a parent-0 form), one test per bug fixed in 2.6, and 2.5 files (fixtures `batt-25`, `batt-moved`) loading with every pack and cycle count kept |
 | DFM-Batt `many-flights`, `two-models`, `reselect`, `clear-all`, `clear-groups` | a pilot's day on fixture `batt-26`: three flights with the TX off and on between (one cycle per chosen pack, nothing else changes), two models taking turns with the shared table (`restartApp` with `model`), and the Settings links, reopened with `openForm` |
-| DFM-Batt `jungmeister` | a real flight: SensorL replays Harry Curzon's Jungmeister (fixture `batt-jungmeister`, MUI-75, 3792 mAh); each warning once, when the log crosses it, and the MUI-75's ID saved |
-| DFM-InsP `seq-stale-target`, `seq-new-entry`, `seq-image-change`, `panel-list`, `bad-settings` | the panel sequencer, panel numbering through adds and deletes, image changes, and a bad settings file (fixtures `insp-aaa`, `insp-bad`) |
+| DFM-Batt `jungmeister`, and again `(as .lc)` | a real flight: SensorL replays Harry Curzon's Jungmeister (fixture `batt-jungmeister`, MUI-75, 3792 mAh); each warning once, when the log crosses it, and the MUI-75's ID saved. The second run has DFM-Batt as stripped bytecode (`--lc`) |
+| DFM-InsP `seq-stale-target`, `seq-new-entry`, `seq-image-change`, `panel-list`, `bad-settings` | the panel sequencer, panel numbering through adds and deletes, image changes, and a bad settings file (fixtures `insp-aaa`, `insp-bad`); `panel-list` again as bytecode with debug info (`--lc-g`), as InsP ships |
 | DFM-InsP `var-units`, `virtual-gauge` | Lua variables from sensors in the default units; virtual gauges without a radius, and the gauges after them (fixtures `insp-units`, `insp-vgauge`) |
+| `jeti-lc` | `test/lc-sample.lua` compiled stripped and with `-g` gives the same bytes as JETI's `luac` (`lc-sample.lc`, `lc-sample-g.lc`); DFM-Batt's folder compiles to TX bytecode that loads |
 
 The list changes often. `run-tests.sh` is the authority: each test
 prints its own `PASS:` line.
