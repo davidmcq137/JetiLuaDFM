@@ -32,7 +32,7 @@
 #include <windows.h>
 #endif
 
-#define JETI_LC_VERSION "1.0"
+#define JETI_LC_VERSION "1.1.0"   /* the JetiLuaTest release */
 
 static int strip = 1;
 static int failed = 0, done = 0;
@@ -196,7 +196,10 @@ static void compiledir (lua_State *L, const char *dir) {
     char *name = (char *)malloc(strlen(folder) + strlen(names[i]) + 2);
     size_t dl = strlen(dir);
     int sep = dl > 0 && (dir[dl - 1] == '/' || dir[dl - 1] == '\\');
-    sprintf(path, "%s%s%s", dir, sep ? "" : "/", names[i]);
+    /* join with the separator the folder path already uses */
+    sprintf(path, "%s%s%s", dir,
+            sep ? "" : (strchr(dir, '\\') && !strchr(dir, '/') ? "\\" : "/"),
+            names[i]);
     sprintf(name, "%s/%s", folder, names[i]);
     if (!isdir(path)) compile(L, path, name);
     free(path); free(name); free(names[i]);
@@ -217,10 +220,13 @@ static void usage (void) {
 
 static void pause_if_dropped (void) {
 #ifdef _WIN32
-  /* started by dropping files on jeti-lc.exe: the console window is ours
-     alone and closes when we exit, so wait */
+  /* started from Explorer (files dropped on jeti-lc.exe, or a
+     double-click): the console window is ours alone and closes when we
+     exit, so wait. Not when input isn't that console (Git Bash's mintty,
+     a script, a pipe): there nobody would press Enter */
   DWORD ids[2];
-  if (GetConsoleProcessList(ids, 2) == 1) {
+  if (GetConsoleProcessList(ids, 2) == 1 &&
+      GetFileType(GetStdHandle(STD_INPUT_HANDLE)) == FILE_TYPE_CHAR) {
     printf("\nPress Enter to close.");
     getchar();
   }
@@ -251,6 +257,12 @@ int main (int argc, char **argv) {
   for (i = 1; i < argc; i++) {
     const char *a = argv[i];
     char name[512];
+#ifdef _WIN32
+    /* cmd.exe and tab completion give "C:\some folder\" for a folder with a
+       space: Windows reads the \" as a quote, so the argument ends in " */
+    size_t al = strlen(a);
+    if (al > 1 && a[al - 1] == '"') argv[i][al - 1] = '\0';
+#endif
     if (a[0] == '-' && a[1] != '\0') continue;
     if (isdir(a)) compiledir(L, a);
     else if (!endswith(a, ".lua")) {

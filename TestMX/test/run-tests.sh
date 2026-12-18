@@ -344,6 +344,18 @@ EOF
          bad "jeti-lc: DFM-Batt"; cat $WORK/jlc
       fi
    fi
+   # Windows: a folder given as "C:\some folder\" reaches jeti-lc with a
+   # " at the end, and with no files and input not a console (a script,
+   # Git Bash) it must exit, not wait for Enter
+   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*)
+      mkdir $WORK/lcq && cp $T/lc-sample.lua $WORK/lcq/
+      if "$JLC" "$WORK/lcq\"" > $WORK/jlcq 2>&1 && [ -f $WORK/lcq/lc-sample.lc ] &&
+         { timeout 20 "$JLC" < /dev/null > /dev/null 2>&1; [ $? -eq 1 ]; }; then
+         ok "jeti-lc on Windows: folder ending in \", no files without a console"
+      else
+         bad "jeti-lc on Windows"; cat $WORK/jlcq
+      fi ;;
+   esac
 else
    echo "SKIP: jeti-lc (not built here)"
 fi

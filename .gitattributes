@@ -1,4 +1,7 @@
-# jeti-lc compares its output for this file with the .lc files made by
-# JETI's luac, so it must keep LF line ends on every checkout
+# jeti-lc compares its output for lc-sample.lua with the .lc files made by
+# JETI's luac, and the TestMitter suite compares outputs with the measured
+# *.txt files byte for byte, so they keep LF line ends on every checkout
+# (Git for Windows turns core.autocrlf on by default)
 TestMX/test/lc-sample.lua -text
+TestMX/test/*.txt -text
 *.lc binary

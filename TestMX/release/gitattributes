@@ -1,4 +1,9 @@
-# jeti-lc compares its output for this file with the .lc files made by
-# JETI's luac, so it must keep LF line ends on every checkout
-TestMX/test/lc-sample.lua -text
+# Keep every file exactly as committed (LF line ends), whatever git's
+# core.autocrlf says. Git for Windows turns that on by default, and the
+# tests compare outputs with reference files byte for byte.
+* -text
 *.lc binary
+*.log binary
+*.gz binary
+*.wav binary
+*.png binary

@@ -138,6 +138,13 @@ exit code is 0 only when nothing failed.
 
 **Windows:** use Git Bash or MSYS2. The tests need `cmp` and `diff`.
 In MSYS2, install the `diffutils` package.
+- If `git clone` fails with `unable to get local issuer certificate`,
+  your antivirus (Norton, for one) or a company proxy is checking HTTPS
+  with its own certificate. Clone with Windows' certificate store instead:
+  `git -c http.sslBackend=schannel clone ...`
+- The programs aren't signed, so the browser, SmartScreen and some
+  antivirus programs warn about them. In Edge, choose **Keep**; in
+  SmartScreen, **More info** and then **Run anyway**.
 
 ## Testing your own app
 
