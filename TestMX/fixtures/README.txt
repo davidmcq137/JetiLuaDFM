@@ -21,10 +21,11 @@ Kinds:
   and a group wiped to 0; batt-moved: a model whose group moved up)
 - a pilot's data, for a day's flying: batt-26 (DFM-Batt 2.6 files: groups
   Field and Glider with cycle histories, models TestMX and Other)
-- a real flight for SensorL: a log in the fixture's Log/ and a
-  SensorL.jsn naming it (batt-jungmeister: Harry Curzon's Jungmeister,
-  2021-08-28 11-33-36, MUI-75, used with his permission). Use with
-  --sensor SensorL
+- a real flight for SensorL: a SensorL.jsn naming a log, in the fixture's
+  Log/ or elsewhere in the repo (batt-jungmeister: Harry Curzon's
+  Jungmeister, 2021-08-28 11-33-36, MUI-75, used with his permission; the
+  log is SensorL/examples/jungmeister-2021-08-28.log, shared with
+  SensorL's beginner examples). Use with --sensor SensorL
 
 To find what an app reads: run it with an empty fixture and --trace;
 "hidden" lines are working files it wanted.

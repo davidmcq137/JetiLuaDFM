@@ -127,6 +127,18 @@ else
 fi
 if [ -f $JOUT.keep ]; then mv $JOUT.keep $JOUT; else rm -f $JOUT; fi
 
+# the beginner examples (SensorE/examples, SensorL/examples): each loads,
+# gives the values the README promises, and they move as described.
+# ExProbe (test/exprobe.lua) prints them
+if [ ! -e Apps/ExProbe.lua ]; then
+   ln -s TestMX/test/exprobe.lua Apps/ExProbe.lua && made="$made Apps/ExProbe.lua"
+fi
+if "$LUA" $T/examples.lua > $WORK/examples 2>&1; then
+   ok "SensorE and SensorL examples: $(tail -1 $WORK/examples)"
+else
+   bad "SensorE and SensorL examples"; grep -E '^(PASS|FAIL)' $WORK/examples
+fi
+
 # DFM-TimG's scripts: SensorL replays the Georgia Jets log, the sliders
 # sit where the TimG test model has them, and TimG starts first (the init
 # order that once broke SensorL). hud-test runs the real DFM-HUD, which

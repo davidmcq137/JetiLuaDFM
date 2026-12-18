@@ -35,6 +35,11 @@ of `Apps/`.
 
 ## 1. Quick start
 
+Ready-made configs are in `SensorE/examples/`: `slider`, `waveforms`,
+`battery` and `gps-figure`. To use one, put
+`{"configDir": "Apps/SensorE/examples/slider"}` in `Apps/SensorE.jsn`;
+there's nothing to copy. The steps below build a config of your own.
+
 1. Put SensorE where the emulator loads apps from. Copy
    `SensorE/SensorE.lua` to `Apps/SensorE.lua`, or link it:
    ```sh
@@ -410,7 +415,8 @@ emulator's own.
 ## 8. Examples
 
 Each example is a complete config. Put the files in a folder and point
-`configDir` at it.
+`configDir` at it. 8.1 and 8.3 are also in `SensorE/examples/`
+(`waveforms`, `gps-figure`), with `slider` and `battery`, ready to use.
 
 ### 8.1 Waveforms and sequences
 

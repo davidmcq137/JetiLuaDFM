@@ -1,0 +1,15 @@
+[
+  {"id": 1, "param": 0, "sensorName": "", "label": "Demo"},
+  {"id": 1, "param": 1, "type": 1, "decimals": 0, "sensorName": "Demo",
+   "label": "EGT", "unit": "°C",
+   "luaExp": "400 + P5(0,400) * sin(t/30)"},
+  {"id": 1, "param": 2, "type": 1, "decimals": 1, "sensorName": "Demo",
+   "label": "Airspeed", "unit": "m/s",
+   "luaExp": "P6(0,50) + 2 * math.random()"},
+  {"id": 1, "param": 3, "type": 1, "decimals": 0, "sensorName": "Demo",
+   "label": "Gear", "unit": "",
+   "luaExp": "SA() > 0"},
+  {"id": 1, "param": 4, "type": 1, "decimals": 0, "sensorName": "Demo",
+   "label": "Stage", "unit": "",
+   "luaExp": "tseq(t/40, {0,1,2,3})"}
+]

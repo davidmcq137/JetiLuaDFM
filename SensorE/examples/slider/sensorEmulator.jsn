@@ -1,0 +1,6 @@
+[
+  {"id": 1, "param": 0, "sensorName": "", "label": "Demo"},
+  {"id": 1, "param": 1, "type": 1, "decimals": 0,
+   "sensorName": "Demo", "label": "EGT", "unit": "°C",
+   "luaExp": "P5(0,800)"}
+]

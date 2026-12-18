@@ -36,6 +36,13 @@ the parent of `Apps/`.
 
 ## 1. Quick start
 
+To try SensorL on a real flight first, copy
+`SensorL/examples/jungmeister.jsn` (every sensor) or
+`SensorL/examples/jungmeister-battery.jsn` (the MUI-75 only) over
+`Apps/SensorL/SensorL.jsn`. The log they name,
+`SensorL/examples/jungmeister-2021-08-28.log`, is Harry Curzon's
+Jungmeister, used with his permission.
+
 1. Put SensorL where the emulator loads apps from. Copy
    `SensorL/SensorL.lua` to `Apps/SensorL.lua`, or link it:
    ```sh

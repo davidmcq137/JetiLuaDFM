@@ -680,10 +680,10 @@ hold in both (checked by JsonProbe against the emulator):
 
 ## 7. The current suite
 
-`TestMX/test/run-tests.sh` runs 60 tests (2026-12-18). The emulator
+`TestMX/test/run-tests.sh` runs 61 tests (2026-12-18). The emulator
 profile is `emu-ds24ii-606` unless another is named. JetiLuaTest, the
-released copy of the tools, has only the first four checks, DFM-Batt and
-`jeti-lc` (28 tests); the other apps' tests print `SKIP:` there.
+released copy of the tools, has only the first four checks, DFM-Batt,
+`jeti-lc` and the SensorE/SensorL examples (29 tests); the other apps' tests print `SKIP:` there.
 
 | Test | Checks |
 |---|---|
@@ -704,7 +704,8 @@ released copy of the tools, has only the first four checks, DFM-Batt and
 | DFM-Dial `warn-roundtrip`, `upgrade-113` | "no warning" saves as `false`, never `null` (1.14), across two restarts (`restartApp`); a 1.13 file with `[null,5]` (fixture `dial-113`) loads, runs and is saved clean |
 | DFM-Batt `flight`, `f1-model-group`, `hidden-pack`, `clr-pack`, `double-select`, `delete-group`, `upgrade-25`, `group-moved` | a whole flight with SensorE's IBP (the battery choice opens when the RX appears: a parent-0 form), one test per bug fixed in 2.6, and 2.5 files (fixtures `batt-25`, `batt-moved`) loading with every pack and cycle count kept |
 | DFM-Batt `many-flights`, `two-models`, `reselect`, `clear-all`, `clear-groups` | a pilot's day on fixture `batt-26`: three flights with the TX off and on between (one cycle per chosen pack, nothing else changes), two models taking turns with the shared table (`restartApp` with `model`), and the Settings links, reopened with `openForm` |
-| DFM-Batt `jungmeister`, and again `(as .lc)` | a real flight: SensorL replays Harry Curzon's Jungmeister (fixture `batt-jungmeister`, MUI-75, 3792 mAh); each warning once, when the log crosses it, and the MUI-75's ID saved. The second run has DFM-Batt as stripped bytecode (`--lc`) |
+| SensorE and SensorL examples (`test/examples.lua`) | each config in `SensorE/examples/` and `SensorL/examples/` loads and gives the values the JetiLuaTest README promises (a probe app, `test/exprobe.lua`, prints them) |
+| DFM-Batt `jungmeister`, and again `(as .lc)` | a real flight: SensorL replays Harry Curzon's Jungmeister (fixture `batt-jungmeister`, log in `SensorL/examples/`, MUI-75, 3792 mAh); each warning once, when the log crosses it, and the MUI-75's ID saved. The second run has DFM-Batt as stripped bytecode (`--lc`) |
 | DFM-InsP `seq-stale-target`, `seq-new-entry`, `seq-image-change`, `panel-list`, `bad-settings` | the panel sequencer, panel numbering through adds and deletes, image changes, and a bad settings file (fixtures `insp-aaa`, `insp-bad`); `panel-list` again as bytecode with debug info (`--lc-g`), as InsP ships |
 | DFM-InsP `var-units`, `virtual-gauge` | Lua variables from sensors in the default units; virtual gauges without a radius, and the gauges after them (fixtures `insp-units`, `insp-vgauge`) |
 | `jeti-lc` | `test/lc-sample.lua` compiled stripped and with `-g` gives the same bytes as JETI's `luac` (`lc-sample.lc`, `lc-sample-g.lc`); DFM-Batt's folder compiles to TX bytecode that loads |

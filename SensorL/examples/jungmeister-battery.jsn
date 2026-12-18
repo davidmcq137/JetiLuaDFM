@@ -1,0 +1,10 @@
+{
+  "logFile": "Apps/SensorL/examples/jungmeister-2021-08-28.log",
+  "fastForward": 60,
+  "showSensors": ["MUI-75_Capacity", "MUI-75_Current", "MUI-75_Voltage"],
+  "selectedSensors": {
+    "MUI-75_Voltage":  true,
+    "MUI-75_Current":  true,
+    "MUI-75_Capacity": true
+  }
+}

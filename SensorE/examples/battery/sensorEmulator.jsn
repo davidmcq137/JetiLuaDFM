@@ -1,0 +1,15 @@
+[
+  {"id": 100, "param": 0, "sensorName": "", "label": "Pack",
+   "initString": "Used = 0; Current = 0"},
+  {"id": 100, "param": 1, "type": 1, "decimals": 1,
+   "sensorName": "Pack", "label": "Voltage", "unit": "V",
+   "luaExp": "22.2 - 3 * Used / 5000"},
+  {"id": 100, "param": 2, "type": 1, "decimals": 1,
+   "sensorName": "Pack", "label": "Current", "unit": "A",
+   "luaFunc": "Current = P1(0,40)",
+   "luaExp": "Current"},
+  {"id": 100, "param": 3, "type": 1, "decimals": 0,
+   "sensorName": "Pack", "label": "Capacity", "unit": "mAh",
+   "luaFunc": "Used = Used + dt * Current * 1000 / 3600",
+   "luaExp": "Used"}
+]

@@ -1,0 +1,22 @@
+[
+  {"id": 3, "param": 0, "sensorName": "", "label": "MGPS", "quiet": true},
+  {"id": 3, "param": 1, "type": 5, "decimals": 0, "sensorName": "MGPS",
+   "label": "TimeStamp", "unit": ""},
+  {"id": 3, "param": 2, "type": 9, "decimals": 0, "sensorName": "MGPS",
+   "label": "Latitude", "unit": ""},
+  {"id": 3, "param": 3, "type": 9, "decimals": 0, "sensorName": "MGPS",
+   "label": "Longitude", "unit": ""},
+  {"id": 3, "param": 5, "type": 1, "decimals": 0, "sensorName": "MGPS",
+   "label": "SatCount", "unit": "", "luaExp": "9"},
+  {"id": 3, "param": 6, "type": 1, "decimals": 0, "sensorName": "MGPS",
+   "label": "Altitude", "unit": "m", "luaExp": "115 + zp"},
+  {"id": 3, "param": 8, "type": 1, "decimals": 1, "sensorName": "MGPS",
+   "label": "Speed", "unit": "m/s",
+   "luaExp": "math.sqrt((31.4 * cos(t/60))^2 + (20.9 * cos(t/30))^2)"},
+  {"id": 3, "param": 9, "type": 1, "decimals": 0, "sensorName": "MGPS",
+   "label": "AltRelat.", "unit": "m", "luaExp": "zp"},
+  {"id": 3, "param": 10, "type": 1, "decimals": 0, "sensorName": "MGPS",
+   "label": "Course", "unit": "", "luaExp": "course"},
+  {"id": 3, "param": 14, "type": 5, "decimals": 1, "sensorName": "MGPS",
+   "label": "Date", "unit": ""}
+]
