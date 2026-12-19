@@ -154,6 +154,18 @@ for t in "timg-test -" "hud-test DFM-HUD"; do
       bad "DFM-TimG $s"; grep -v '^\[UID\]' $WORK/$s | tail -30
    fi
 done
+# SensorE variant DFM-TimG/fuel (fixture timg-fuel): the fuel follows P5.
+# Two flights without a restart, no fuel sensor, gear switch up at start
+for t in "timg-two-flights -" "timg-no-fuel -" "timg-gear-up-at-start SA=1,SB=-1"; do
+   set -- $t
+   s=$1; c=""; [ "$2" = - ] || c="--controls $2"
+   if "$LUA" Apps/TestMX/testmx-uid.lua --app DFM-TimG --script $1.jsn --sensor SensorE \
+	--fixture timg-fuel --model TestMX --form Geriatric $c > $WORK/$s 2>&1; then
+      ok "DFM-TimG $s: $(grep '^==== DONE' $WORK/$s)"
+   else
+      bad "DFM-TimG $s"; grep -v '^\[UID\]' $WORK/$s | tail -30
+   fi
+done
 fi
 
 if ! has DFM-Maps; then skip "DFM-Maps"; else

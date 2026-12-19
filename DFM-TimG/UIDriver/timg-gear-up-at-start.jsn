@@ -1,0 +1,16 @@
+{"steps": [
+  {"log": "The gear switch is already up when TimG first reads it (run with --controls SA=1,SB=-1): that is not a gear-up, so the timer must not start until the switch goes down and up again. Fixture timg-fuel"},
+  {"waitForm": true},
+  {"waitSub": 1},
+  {"setInput": "P5", "value": 1},
+  {"set": "Select Fuel Sensor", "value": "Tank-> Fuel"},
+  {"set": "Select Throttle Cutoff (off)", "value": "SB"},
+  {"set": "Select Retract Switch (gear up)", "value": "SA"},
+  {"waitAudio": "Sup_Tim_Start", "absent": true, "for": "5s"},
+  {"setInput": "SA", "value": -1, "for": "target"},
+  {"wait": "1s"},
+  {"setInput": "SA", "value": 1, "for": "target"},
+  {"waitAudio": "Sup_Tim_Start", "timeout": "3s"},
+  {"clearInput": true},
+  {"log": "done"}
+]}

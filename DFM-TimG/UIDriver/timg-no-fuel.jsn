@@ -1,0 +1,21 @@
+{"steps": [
+  {"log": "A flight with no fuel sensor chosen (as with a sensor that isn't reporting yet): the timer runs and announces the time, with no fuel warnings. Fixture timg-fuel"},
+  {"waitForm": true},
+  {"waitSub": 1},
+  {"setInput": "SA", "value": -1, "for": "target"},
+  {"setInput": "SB", "value": -1, "for": "target"},
+  {"set": "Select Retract Switch (gear up)", "value": "SA"},
+  {"set": "Select Throttle Cutoff (off)", "value": "SB"},
+  {"set": "Bingo fuel (secs before empty)", "value": 120},
+  {"wait": "2s"},
+  {"setInput": "SA", "value": 1, "for": "target"},
+  {"waitAudio": "Sup_Tim_Start", "timeout": "3s"},
+  {"waitAudio": "warning_fuel_empty", "absent": true, "for": "30s"},
+  {"waitAudio": "Sup_Tim_Tim", "timeout": "40s"},
+  {"waitNumber": 1, "unit": "min"},
+  {"waitAudio": "warning_", "absent": true, "for": "70s"},
+  {"setInput": "SB", "value": 1, "for": "target"},
+  {"waitMessage": "TimG: turbine off", "timeout": "3s"},
+  {"clearInput": true},
+  {"log": "done"}
+]}

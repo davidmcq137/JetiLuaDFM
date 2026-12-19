@@ -73,7 +73,7 @@ local shared = {elapsed = 0, remaining = 0}
 
 -- major.minor.MMDD plus a letter for each build pushed that day (as Maps,
 -- Rscu, InsP); the menu shows it in full ("DFM - v.1.1.1122a")
-local TimAnnVersion = "1.1.1122a"
+local TimAnnVersion = "1.1.1219a"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -86,7 +86,10 @@ local FuelSe, FuelSeId, FuelSePa
 
 local shortAnn, shortAnnIndex, shortAnnSt = false
 
-local oldswi = 0
+-- the gear switch's last position; nil until it has been read once, so
+-- a switch that is already up (at power on, or when it's assigned) isn't
+-- taken as a gear-up
+local oldswi
 local runningTime = 0
 local runningTime50 
 local nextAnnTime = 0
@@ -95,6 +98,8 @@ local forceAnn = false
 -- emulator's getTimeCounter() can be negative, so 0 isn't "never"
 local startTime
 local fuelPct = 0
+local fuelValid = false   -- a valid fuel reading has come in (fuelPct is real)
+local runningTimeGearUp   -- runningTime when fuelPctGearUp was read
 local fuelMax
 local fuelQty
 local fuelPct50
@@ -167,6 +172,7 @@ end
 
 local function gearSwitchChanged(value)
   gearSwitch = value
+  oldswi = nil
   system.pSave("gearSwitch", value)
 end
 
@@ -238,6 +244,11 @@ local function writeFuelState()
    local mn
    local pf
    local emFlag
+
+   if not fuelValid then
+      print("DFM-TimG: no valid fuel reading - no JSON written")
+      return
+   end
 
    if fuelPct == 100 then
       print("DFM-TimG: write fuel state 100% - no JSON written")
@@ -417,6 +428,7 @@ local function loop()
       -- seems that with the CTU, sensor.max not working correctly, but it is ok for Jetcat
       -- so let's just keep our own fuelMax and ignore sensor.max
       fuelQty = sensor.value or 0
+      fuelValid = true
       if not fuelMax then fuelMax = fuelQty end
       if fuelQty > fuelMax then fuelMax = fuelQty end
 
@@ -431,21 +443,34 @@ local function loop()
       end
    end
 
+   -- no valid fuel reading at gear up (sensor not reporting yet): take
+   -- the first one that comes in as the start of the burn
+   if startTime and fuelValid and not fuelPctGearUp then
+      fuelPctGearUp = fuelPct
+      runningTimeGearUp = runningTime
+   end
+
    if fuelPct < 50 and startTime and fuelPctGearUp then
-      if not fuelPct50 then
-	 fuelPct50 = fuelPct
-	 runningTime50 = runningTime
-	 -- long term average from gear up to now (just at 50% fuel)
-	 burnRate = (fuelPctGearUp  - fuelPct50) / runningTime50
+      if not burnRate then
+	 -- long term average from gear up to now (just at 50% fuel). Only
+	 -- once fuel has been used over at least 10 s: a flight that
+	 -- starts below 50% would otherwise divide by (nearly) zero
+	 local dt = runningTime - runningTimeGearUp
+	 local used = fuelPctGearUp - fuelPct
+	 if dt >= 10 and used > 0 then
+	    fuelPct50 = fuelPct
+	    runningTime50 = runningTime
+	    burnRate = used / dt
+	 end
       end
-      if burnRate > 0 then
+      if burnRate then
 	 remainingTime = fuelPct / burnRate      -- estimated time on fuel that is left
-      else
-	 remainingTime = 0
       end
    end
 
-   if remainingTime and remainingTime < bingoTime and not bingoAnnounced then
+   -- fuel warnings only while the timer runs: not on the ground before
+   -- a flight, or after one
+   if startTime and remainingTime and remainingTime < bingoTime and not bingoAnnounced then
       system.playFile('/Apps/DFM-TimG/warning_bingo_fuel.wav', AUDIO_IMMEDIATE)
       bingoAnnounced = true
    end
@@ -457,7 +482,7 @@ local function loop()
       emptyAnnounced = false
    end
 
-   if remainingTime and remainingTime <= 0 and not emptyAnnounced then
+   if startTime and remainingTime and remainingTime <= 0 and not emptyAnnounced then
       system.playFile('/Apps/DFM-TimG/warning_fuel_empty.wav', AUDIO_IMMEDIATE)
       emptyAnnounced = true
       emptyAnnouncedTime = system.getTimeCounter()
@@ -468,21 +493,32 @@ local function loop()
     
    local swi  = system.getInputsVal(gearSwitch) 
 
-   if (swi and swi ~= oldswi) then
+   local turbineState = thrControl and system.getInputsVal(thrControl)
+   local turbineOff = turbineState and turbineState > 0
+
+   if swi and oldswi == nil then
+      oldswi = swi             -- first reading: a position, not a change
+   elseif (swi and swi ~= oldswi) then
       oldswi = swi
-      -- when the gear retracted first time, startup
-      if (swi == 1 and not startTime) then 
+      -- when the gear retracted first time, startup. Not with the
+      -- turbine off: that's a gear check on the ground
+      if (swi == 1 and not startTime and not turbineOff) then
 	 startTime = system.getTimeCounter() / 1000.0 
-	 fuelPctGearUp = fuelPct
+	 runningTime = 0
 	 nextAnnTime = startTime + 60
+	 -- a new flight: nothing carries over from the last one
+	 fuelPctGearUp = fuelValid and fuelPct or nil
+	 runningTimeGearUp = 0
+	 fuelPct50, runningTime50, burnRate, remainingTime = nil, nil, nil, nil
+	 bingoAnnounced = false
+	 emptyAnnounced = false
 	 system.playFile('/Apps/DFM-TimG/Sup_Tim_Start.wav', AUDIO_QUEUE)
       end
    end
    
    if (startTime) then
       runningTime = tim - startTime
-      local turbineState = system.getInputsVal(thrControl)
-      if (turbineState and turbineState > 0) then -- turbine is off .. stop timer
+      if turbineOff then -- turbine is off .. stop timer
 	 startTime = nil
 	 appMsg("turbine off, stopped")
 	 writeFuelState()
@@ -522,7 +558,7 @@ local function loop()
 	 system.playNumber(fuelPct, 0, '%')
       end
 
-      if fuelPct < 50 and startTime and fuelPctGearUp then
+      if remainingTime then
 	 minTime = remainingTime / 60
 	 modMin, remMin = math.modf(minTime)
 	 remMin = remMin * 60

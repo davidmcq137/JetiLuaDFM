@@ -1,0 +1,6 @@
+[
+  {"id": 1, "param": 0, "sensorName": "", "label": "Tank"},
+  {"id": 1, "param": 1, "type": 1, "decimals": 0,
+   "sensorName": "Tank", "label": "Fuel", "unit": "ml",
+   "luaExp": "P5(0,2300)"}
+]

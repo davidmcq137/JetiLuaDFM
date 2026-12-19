@@ -680,7 +680,7 @@ hold in both (checked by JsonProbe against the emulator):
 
 ## 7. The current suite
 
-`TestMX/test/run-tests.sh` runs 61 tests (2026-12-18). The emulator
+`TestMX/test/run-tests.sh` runs 64 tests (2026-12-18). The emulator
 profile is `emu-ds24ii-606` unless another is named. JetiLuaTest, the
 released copy of the tools, has only the first four checks, DFM-Batt,
 `jeti-lc` and the SensorE/SensorL examples (29 tests); the other apps' tests print `SKIP:` there.
@@ -692,6 +692,7 @@ released copy of the tools, has only the first four checks, DFM-Batt,
 | FontDump on four profiles | text sizes match the measured fonts |
 | JsonProbe | `json.encode`/`decode` match the emulator's (Lua CJSON) case by case |
 | DFM-TimG `timg-test`, `hud-test` | timer logic on the Georgia Jets log (SensorL); `hud-test` with the real DFM-HUD reading TimG's times |
+| DFM-TimG `timg-two-flights`, `timg-no-fuel`, `timg-gear-up-at-start` | SensorE variant `DFM-TimG/fuel` (fixture `timg-fuel`), fuel on slider P5: no fuel warnings on the ground, a fresh burn rate and bingo on a second flight, a gear flip with the turbine off doesn't start the timer or write `LF_`; no fuel sensor gives no warnings; a switch already up isn't a gear-up |
 | DFM-Maps `nofly-test`, `maps-smoke`, each on two TXs | no-fly zones, announcements, stick shake, map view and triangle, on the 458 maps (emulator profile) and the 320 maps (`ds24-508`) |
 | DFM-Maps `maps-incompat` on `ds24-508` | DS-24 II maps on a DS-24: Maps says "Incompatible maps" and does nothing else |
 | DFM-Maps clock check (`test/maps-clock.lua`) | the TX clock check against GPS time and the field's UTC offset, 25 cases; a Lua driver, not a UIDriver script |
