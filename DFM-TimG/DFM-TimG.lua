@@ -25,6 +25,12 @@
    
    Note: original version was 30 secs hardcoded interval, now set to 60 seconds
 
+   Fuel test control (1.1.1220a): for bench tests on a TX with no turbine,
+   a proportional control (e.g. P7) can stand in for the fuel sensor: up =
+   100%, down = 0%. While it's assigned it wins over the sensor, the fuel
+   bar reads "TEST", and the fuel state file (LF_<model>.jsn) isn't
+   written. Clear it before flying.
+
    Idea to expand functionality and consolidate an app:
 
    Log various paramaters at begin and end of flight, be able to reset maH counter on CBox 
@@ -73,7 +79,7 @@ local shared = {elapsed = 0, remaining = 0}
 
 -- major.minor.MMDD plus a letter for each build pushed that day (as Maps,
 -- Rscu, InsP); the menu shows it in full ("DFM - v.1.1.1122a")
-local TimAnnVersion = "1.1.1219a"
+local TimAnnVersion = "1.1.1220a"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -83,6 +89,11 @@ local gearSwitch
 local thrControl
 
 local FuelSe, FuelSeId, FuelSePa
+-- fuel test control: a proportional control (e.g. P7) that stands in for
+-- the fuel sensor, for bench tests on a TX with no turbine. Up = 100%,
+-- down = 0%. When it's assigned it wins over the sensor
+local fuelCtl
+local fuelTest = false    -- the test control is the fuel source right now
 
 local shortAnn, shortAnnIndex, shortAnnSt = false
 
@@ -194,6 +205,14 @@ local function fuelsensorChanged(value)
   system.pSave("FuelSePa", FuelSePa)
 end
 
+local function fuelCtlChanged(value)
+  fuelCtl = value
+  system.pSave("fuelCtl", value)
+end
+
+-- a fuel source is chosen: the test control or a sensor
+local function haveFuel() return fuelTest or FuelSeId ~= 0 end
+
 local function bingoTimeChanged(value)
    bingoTime = value
    system.pSave("bingoTime", bingoTime)
@@ -215,6 +234,10 @@ local function initForm()
    form.addLabel({label="Select Fuel Sensor", width=220})
    form.addSelectbox(sensorLalist, FuelSe, true, fuelsensorChanged)
       
+   form.addRow(2)
+   form.addLabel({label="Fuel test control (bench only)", width=220})
+   form.addInputbox(fuelCtl, true, fuelCtlChanged)
+
    form.addRow(2)
    form.addLabel({label="Select Retract Switch (gear up)", width=220})
    form.addInputbox(gearSwitch, true, gearSwitchChanged)
@@ -247,6 +270,11 @@ local function writeFuelState()
 
    if not fuelValid then
       print("DFM-TimG: no valid fuel reading - no JSON written")
+      return
+   end
+
+   if fuelTest then
+      print("DFM-TimG: fuel from the test control - no JSON written")
       return
    end
 
@@ -406,7 +434,7 @@ local function timePrint(width, height, key)
   
   if bingoAnnounced then rgb = {r=255,g=0,b=0} else rgb = {r=0,g=0,b=255} end
      
-  drawRectGaugeAbs(width/2, height-20, 300, 40, 0, 100, fuelPct, "", rgb)
+  drawRectGaugeAbs(width/2, height-20, 300, 40, 0, 100, fuelPct, fuelTest and "TEST " or "", rgb)
 
   --lcd.drawText(10,100,string.format("F: %d M: %d", (fuelQty or -1), (fuelMax or -1) ))
 
@@ -424,7 +452,14 @@ local function loop()
       runningTime = tim-startTime
    end
 
-   if(sensor and sensor.valid) then
+   -- the test control, when assigned, stands in for the sensor
+   local ctl = fuelCtl and system.getInputsVal(fuelCtl)
+   fuelTest = ctl ~= nil
+   if fuelTest then
+      fuelPct = math.max(0, math.min(100, (ctl + 1) * 50))
+      fuelQty, fuelMax = fuelPct, 100
+      fuelValid = true
+   elseif(sensor and sensor.valid) then
       -- seems that with the CTU, sensor.max not working correctly, but it is ok for Jetcat
       -- so let's just keep our own fuelMax and ignore sensor.max
       fuelQty = sensor.value or 0
@@ -551,10 +586,10 @@ local function loop()
 
       forceAnn = false
 	 
-      if not shortAnn and FuelSeId ~= 0 then
+      if not shortAnn and haveFuel() then
 	 system.playFile('/Apps/DFM-TimG/Sup_Tim_Fuel.wav', AUDIO_QUEUE)  -- "Fuel Remaining"
       end
-      if (fuelPct and FuelSeId ~= 0) then
+      if (fuelPct and haveFuel()) then
 	 system.playNumber(fuelPct, 0, '%')
       end
 
@@ -595,6 +630,7 @@ local function init()
 
    gearSwitch = system.pLoad("gearSwitch")
    thrControl = system.pLoad("thrControl")
+   fuelCtl    = system.pLoad("fuelCtl")
    
    FuelSe      = system.pLoad("FuelSe", 0)
    FuelSeId    = system.pLoad("FuelSeId", 0)
