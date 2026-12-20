@@ -139,9 +139,14 @@ FW.profiles = {
 	 "./Apps/?.lua;./Apps/?/init.lua;./Apps/lib/?.lua;./Apps/lib/?/init.lua;",
    },
    -- real DS-24 II on 6.06: EnvDump and FontDump on Harry's TX, 2026-11-22
-   -- (TestMX/test/envdump-ds24ii-606.txt, fontdump-ds24ii-606.txt): no
-   -- debug/os/coroutine, its own fonts (FONT_NORMAL 8 .. FONT_MAXI 12, 17 px
-   -- high where the emulator's is 16); images swap red/blue
+   -- (TestMX/test/fontdump-ds24ii-606.txt); EnvDump again with the check
+   -- and probe lines on the pilot's second DS-24 II, 6.06 build 2463,
+   -- 2026-12-20 (TestMX/test/envdump-ds24ii-606.txt, otherwise the same as
+   -- Harry's): no debug/os/coroutine, its own fonts (FONT_NORMAL 8 ..
+   -- FONT_MAXI 12, 17 px high where the emulator's is 16); images swap
+   -- red/blue (ColorSwap 2.3, same day). Measured with MemTop (no
+   -- NativeDraw): a small desktop window gives a 150x23 canvas, the top bar
+   -- 50x6 (49x6 at times)
    ["ds24ii-606"] = {
       device = "JETI DS-24 II", version = "6.06", emulator = 0,
       lcdW = 480, lcdH = 480,
@@ -149,7 +154,7 @@ FW.profiles = {
       tele = {{150, 32}, {150, 68}, {316, 159}, {316, 159}}, -- small (?)
       gpsName = "getString", declareGlobal = true, offscreen = true,
       imageSwapRB = true, hide = {debug = true, os = true, coroutine = true},
-      collate = "C",                                         -- (?) as DS-24 5.08
+      collate = "C",          -- measured 2026-12-20: names sort capitals, _, lower
       const = {FONT_NORMAL = 8, FONT_BOLD = 9, FONT_MINI = 10, FONT_BIG = 11,
 	       FONT_MAXI = 12},
       fonts = "ds24ii-606",

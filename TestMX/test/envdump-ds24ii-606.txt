@@ -1,14 +1,14 @@
 version 6.06
 device JETI DS-24 II 0
 _VERSION Lua 5.3
-getTime integer 848670464 848670469
-getTimeCounter integer 11327
-getDateTime day 22
+getTime integer 851082752 851082771
+getTimeCounter integer 6790086
+getDateTime day 20
 getDateTime dst false
-getDateTime hour 13
-getDateTime min 47
-getDateTime mon 11
-getDateTime sec 49
+getDateTime hour 11
+getDateTime min 52
+getDateTime mon 12
+getDateTime sec 51
 getDateTime year 2026
 maxinteger 2147483647
 globals 108 true
@@ -329,3 +329,7 @@ M utf8.len function
 M utf8.offset function
 G xpcall function
 package.path /Apps/?.lc;/Apps/?/init.lc;/Apps/?.lc2;/Apps/?/init.lc2;/Apps/?.lua;/Apps/?/init.lua;/Apps/lib/?.lua;/Apps/lib/?/init.lua;
+check math table table table env==G true mt boolean
+check plain nil nil nil
+check member function function function same true
+probe read 342 byIndex 106 byLoad 0 G 110 M 232 Mfound 197 MbyLoad 0 new 0

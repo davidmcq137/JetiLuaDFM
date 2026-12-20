@@ -1,5 +1,5 @@
 --[[
-   ColorSwap 2.1: two renderer problems on the DS-24 II, for JETI (Radek)
+   ColorSwap 2.3: two renderer problems on the DS-24 II, for JETI (Radek)
 
    1. A polyline of too many points draws wrong. One renderer, more than
       about 128 addPoint calls, one renderPolyline: instead of the line it
@@ -42,7 +42,20 @@
 --]]
 
 local appName = "ColorSwap"
-local version = "2.1"
+local version = "2.3"
+-- 2.2: the first real-TX run (DS-24 II 6.06, 2026-12-20) stopped with an
+-- error at lcd.drawImage of the off-screen image. Errors in the off-screen
+-- window are now caught, shown in the window and appended to
+-- Apps/ColorSwap.log, since the TX console can't scroll back
+local LOG = "Apps/ColorSwap.log"
+local offErr              -- the first error from the off-screen window
+
+local function logErr(where, err)
+   local s = appName .. " " .. version .. ": " .. where .. ": " .. tostring(err)
+   print(s)
+   local f = io.open(LOG, "a")
+   if f then io.write(f, s, "\n"); io.close(f) end
+end
 
 local GOOD, BAD = 131, 132 -- the last count that looks right on this spiral, the first wrong
 local WIDTH = 2
@@ -143,10 +156,36 @@ local function renderImage(w, h)
 end
 
 local function printOffscreen(w, h)
-   if not img then renderImage(w, h) end
+   if offErr then
+      lcd.setColor(0, 0, 0)
+      lcd.drawText(4, 60, "error (see Apps/ColorSwap.log):", FONT_NORMAL)
+      lcd.drawText(4, 84, offErr:sub(1, 60), FONT_MINI)
+      lcd.drawText(4, 100, offErr:sub(61, 120), FONT_MINI)
+      return
+   end
+   if not img then
+      local ok, err = pcall(renderImage, w, h)
+      if not ok then
+	 img, offErr = nil, "render: " .. tostring(err)
+	 logErr("renderImage", err)
+	 return
+      end
+      logErr("renderImage", "ok, image " .. tostring(img) .. " type " .. type(img))
+      -- 2.3: on the TX, rendering and then drawing everything in the same
+      -- frame ran over the time budget (killed at the reference spirals,
+      -- no error message), so this frame only renders; the next one draws
+      lcd.setColor(0, 0, 0)
+      lcd.drawText(4, 60, "image rendered, drawing next frame", FONT_NORMAL)
+      return
+   end
    for _, s in ipairs(spirals(w, h)) do reference(spiral(s[1], s[2], s[3])) end
    if img then
-      lcd.drawImage(0, 0, img)
+      local ok, err = pcall(lcd.drawImage, 0, 0, img)
+      if not ok then
+	 img, offErr = nil, "drawImage: " .. tostring(err)
+	 logErr("drawImage", err)
+	 return
+      end
    else
       lcd.setColor(0, 0, 0)
       lcd.drawText(4, 60, "createImage/renderer failed", FONT_NORMAL)
