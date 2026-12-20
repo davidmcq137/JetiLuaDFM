@@ -175,9 +175,12 @@ if ! has DFM-Maps; then skip "DFM-Maps"; else
 # or written to the working data): the field data in maps-bds458 (DS-24 II)
 # or maps-bds320 (DS-24, older TXs), settings from a preset listed before it
 # (none = Maps' init defaults, as on a first start); confirm steps are
-# skipped, as nobody is there to answer them. On ds24-508 the telemetry
-# button steps are skipped too (fw 5.08 has no setTelemetryButton)
+# skipped, as nobody is there to answer them. ds24ii-606 is the real
+# DS-24 II (no debug library, so UIDriver counts telemetry button calls as
+# the target's). On ds24-508 the telemetry button steps are skipped too
+# (fw 5.08 has no setTelemetryButton)
 for t in "nofly-test maps-bds458 emu-ds24ii-606" "maps-smoke maps-tri,maps-bds458 emu-ds24ii-606" \
+	 "nofly-test maps-bds458 ds24ii-606" \
 	 "nofly-test maps-bds320 ds24-508" "maps-smoke maps-tri,maps-bds320 ds24-508" \
 	 "maps-incompat maps-tri,maps-bds458 ds24-508"; do
    set -- $t

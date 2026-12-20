@@ -62,7 +62,7 @@
 local appName = "UIDriver"
 -- on the date scheme of the other apps: major.minor.MMDDx, a new letter
 -- for every push that changes this file
-local appVersion = "0.2.1218a"
+local appVersion = "0.2.1220a"
 
 -- Emulator only. On a transmitter UIDriver would wrap every app's
 -- functions and could feed a chosen app fake controls and sensors,
@@ -2933,6 +2933,13 @@ local function install()
       -- kept for every app: apps set them in init, before a target is chosen
       system.setTelemetryButton = function(win, n, text, state, ...)
 	 local id = callerApp()
+	 -- no debug library (TestMX's real-TX profiles hide it): the caller
+	 -- can't be told, so count the call as the target's. TestMX loads
+	 -- only the target, so no other app's buttons get mixed in
+	 if id == nil and not (debug and debug.getinfo) and cfg.target
+	    and cfg.target ~= "" then
+	    id = cfg.target
+	 end
 	 if id then
 	    local tb = telButtonsOf[id] or {}
 	    telButtonsOf[id] = tb
