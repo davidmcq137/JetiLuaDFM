@@ -30,6 +30,10 @@
    100%, down = 0%. While it's assigned it wins over the sensor, the fuel
    bar reads "TEST", and the fuel state file (LF_<model>.jsn) isn't
    written. Clear it before flying.
+   Not in the shipped app (1.1.1220b): the menu row, its callback and its
+   pLoad are commented out, so fuelCtl is always nil and the sensor is
+   used. To test on the bench, uncomment the three places marked
+   "fuel test control" (and timg-fuel-knob in TestMX/test/run-tests.sh).
 
    Idea to expand functionality and consolidate an app:
 
@@ -79,7 +83,7 @@ local shared = {elapsed = 0, remaining = 0}
 
 -- major.minor.MMDD plus a letter for each build pushed that day (as Maps,
 -- Rscu, InsP); the menu shows it in full ("DFM - v.1.1.1122a")
-local TimAnnVersion = "1.1.1220a"
+local TimAnnVersion = "1.1.1220b"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -205,10 +209,11 @@ local function fuelsensorChanged(value)
   system.pSave("FuelSePa", FuelSePa)
 end
 
-local function fuelCtlChanged(value)
-  fuelCtl = value
-  system.pSave("fuelCtl", value)
-end
+-- fuel test control: bench only, commented out in the shipped app
+--local function fuelCtlChanged(value)
+--  fuelCtl = value
+--  system.pSave("fuelCtl", value)
+--end
 
 -- a fuel source is chosen: the test control or a sensor
 local function haveFuel() return fuelTest or FuelSeId ~= 0 end
@@ -234,9 +239,10 @@ local function initForm()
    form.addLabel({label="Select Fuel Sensor", width=220})
    form.addSelectbox(sensorLalist, FuelSe, true, fuelsensorChanged)
       
-   form.addRow(2)
-   form.addLabel({label="Fuel test control (bench only)", width=220})
-   form.addInputbox(fuelCtl, true, fuelCtlChanged)
+   -- fuel test control: bench only, commented out in the shipped app
+   --form.addRow(2)
+   --form.addLabel({label="Fuel test control (bench only)", width=220})
+   --form.addInputbox(fuelCtl, true, fuelCtlChanged)
 
    form.addRow(2)
    form.addLabel({label="Select Retract Switch (gear up)", width=220})
@@ -630,7 +636,8 @@ local function init()
 
    gearSwitch = system.pLoad("gearSwitch")
    thrControl = system.pLoad("thrControl")
-   fuelCtl    = system.pLoad("fuelCtl")
+   -- fuel test control: bench only, commented out in the shipped app
+   --fuelCtl    = system.pLoad("fuelCtl")
    
    FuelSe      = system.pLoad("FuelSe", 0)
    FuelSeId    = system.pLoad("FuelSeId", 0)

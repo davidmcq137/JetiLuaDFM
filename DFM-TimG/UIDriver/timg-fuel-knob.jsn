@@ -1,5 +1,5 @@
 {"steps": [
-  {"log": "Fuel test control: knob P7 stands in for the fuel sensor (1 = full, 0 = half, -1 = empty), no sensor chosen. Gear switch SA, throttle cutoff SB (1 = turbine off). Fixture timg-fuel"},
+  {"log": "Needs TimG's fuel test control turned on (commented out in the shipped app). Fuel test control: knob P7 stands in for the fuel sensor (1 = full, 0 = half, -1 = empty), no sensor chosen. Gear switch SA, throttle cutoff SB (1 = turbine off). Fixture timg-fuel"},
   {"waitForm": true},
   {"waitSub": 1},
   {"setInput": "SA", "value": -1, "for": "target"},
