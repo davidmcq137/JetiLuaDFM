@@ -19,7 +19,18 @@
    Coded by Claude Code with guidance from D. McQueeney
 --]]
 
-local cj = require("cjson")
+-- Lua CJSON: built into the testmx program, or in testmx_c.so (TestMX/build.sh)
+-- for a desktop Lua such as CI's, as testmx.lua's cmodule loads it
+local cj
+do
+   -- never a system cjson from package.cpath: it may be built for another Lua
+   if package.preload.cjson then cj = package.preload.cjson("cjson") else
+      local lib = "Apps/TestMX/" .. (package.config:sub(1, 1) == "\\" and "testmx_c.dll" or "testmx_c.so")
+      local open, err = package.loadlib(lib, "luaopen_cjson")
+      if not open then error("crow-amix-checks: no cjson (" .. tostring(err) .. ")") end
+      cj = open()
+   end
+end
 local CROW, AMIX = "Apps/DFM-Crow/DFM-Crow.lua", "Apps/DFM-Amix/DFM-Amix.lua"
 local verbose = false
 do
