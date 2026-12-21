@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1201b"
+appInfo.version = "10.0.1220a"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -5454,51 +5454,17 @@ local function setMapButtons()
    if not system.setTelemetryButton then return end
    system.setTelemetryButton(1, 1, "-", 1)
    system.setTelemetryButton(1, 2, "+", 1)
-   --system.setTelemetryButton(1, 3, "NoFly", 1)
-   if checkBox.noflyEnabled then
-      system.setTelemetryButton(1, 3, "NoFly", 2)
-      if checkBox.noFlyWarningEnabled then
-	 system.setTelemetryButton(1, 4, "NFAnn", 2)
-      else
-	 system.setTelemetryButton(1, 4, "NFAnn", 0)
-      end
-      if checkBox.noFlyShakeEnabled then
-	 system.setTelemetryButton(1, 5, "NFShk", 2)
-      else
-	 system.setTelemetryButton(1, 5, "NFShk", 0)
-      end
-   else
-      system.setTelemetryButton(1, 3, "NoFly", 0)   
-      system.setTelemetryButton(1, 4, "NFAnn", 3)
-      system.setTelemetryButton(1, 5, "NFShk", 3)
-   end
+   -- F3-F5 blank for now (10.0.1220a): the NoFly, NFAnn and NFShk buttons
+   -- are gone; those three are set in the menu (Settings)
+   for n = 3, 5 do system.setTelemetryButton(1, n, "", 3) end
 end
 
 
 local function keyPressMap(key)
    if appInfo.incompatible then return end
-   --local on = " on"
-   --local off = " off"
-   --local state
-   --print("keyPressMap", key, KEY_ENTER)
    if key == KEY_1 or key == KEY_2 then -- "-" or "+"
       graphScaleModify(key)
-   elseif key == KEY_3 then
-      checkBox.noflyEnabled = not checkBox.noflyEnabled
-      --state = checkBox.noflyEnabled and on or off
-      --system.messageBox(appInfo.Name..": NoFly Zones"..state)
-   elseif key == KEY_4 then
-      checkBox.noFlyWarningEnabled = not checkBox.noFlyWarningEnabled
-      --state = checkBox.noFlyWarningEnabled and on or off
-      --system.messageBox(appInfo.Name..": NoFly Warning"..state)
-   elseif key == KEY_5 then 
-      checkBox.noFlyShakeEnabled = not checkBox.noFlyShakeEnabled
-      --state = checkBox.noFlyShakeEnabled and on or off
-      --system.messageBox(appInfo.Name..": NoFly Stick Shake"..state)
-   --elseif key == KEY_ENTER then -- t
-      --pngLoad(currentImage, true)
    end
-   setMapButtons()
 end
 
 local function init()
