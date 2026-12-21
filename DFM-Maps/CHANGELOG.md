@@ -1,3 +1,127 @@
+# Release Notes for Version 10.0 of DFM-Maps
+
+Version 10.0 (build 10.0.1221c) follows 8.14, the last version on the
+website. Its main change is support for the full screen of the DC/DS-24 II.
+Pilots with older transmitters get the bug fixes and most of the new
+features too.
+
+Many thanks to Harry Curzon for flight testing the DS-24 II version and
+for his detailed reports.
+
+## What you need to do
+
+1. **Make a new repo and reinstall the app.** Go to the map generator
+   website, reload the page so you have the latest website code, and
+   create a new Jeti repo with your fields. Check that your repo URL is
+   still in Jeti Studio's configuration (File/Configuration/App sources),
+   then use Studio's Lua App Manager to uninstall and re-install the app.
+
+2. **DC/DS-24 II owners: use the large screen version.** On the website,
+   choose "Large screen (458x343)" under "Preview screen size" to see your
+   fields' map boxes as the DS-24 II will show them. Every repo includes
+   both versions; Studio's Lua App Manager offers your transmitter the one
+   that fits it, "DFM-Maps (DC/DS 24-II)". It installs as
+   **DFM-MapsL.lua**. In the TX's User Applications menu, load DFM-MapsL,
+   and remove the old DFM-Maps from the list.
+
+   - DFM-MapsL keeps its settings separately from DFM-Maps, so set up your
+     telemetry sensors and settings again the first time.
+   - The older 320 x 160 maps still work on a DS-24 II, in the TX's
+     compatibility mode, but they don't use the full screen.
+   - The DS-24 II maps don't work on older transmitters. If you load them
+     there, the app shows "Incompatible maps" and does nothing else:
+     download the maps made for that transmitter.
+
+3. **DC/DS-24 II owners: a Lua time limit multiplier of 300% is
+   recommended.** Loading and drawing the large map images takes much more
+   time than on older transmitters, and the transmitter stops (kills) a
+   Lua app that takes too long. The app runs at the transmitter's default
+   of 150%, but 300% leaves a margin. The first time the app runs on a
+   DS-24 II, it shows a one-time reminder. To set it: Applications, User
+   Applications, press F1, then F1 again for the Lua runtime settings, and
+   set Time limit multiplier to 300%.
+
+4. **Triangle racers: turn on the full screen race window.** The second
+   telemetry window is now a small status window by default (the field
+   name and map zoom). To get the full screen Triangle view back, tick
+   Settings/"Full screen race window", then restart the app.
+
+5. **Triangle racers: check your triangle edits.** Edits are now kept per
+   field and shared by all your models (see #10). The app imports your old
+   edits once, from the current model's file if it has one, otherwise from
+   another model's. If your models had different edits at the same field,
+   check the triangle in the Map Browser.
+
+6. **A QR code on the website's repo screen.** It is for JAFO, the phone
+   app: JAFO scans it to load your fields. You don't need it for the
+   transmitter.
+
+## New features/changes - DC/DS-24 II
+
+7. **Full screen maps.** With the DC/DS 24-II version the Map view uses
+   the full 458 x 343 pixel screen. The DS-24 II maps use three zoom
+   levels (Google zoom 16, 15 and 14, starting at 16), which keeps the
+   memory for the map images within what the transmitter has.
+
+8. **Long flight history drawn into the map.** With more than 100 history
+   points, the ribbon (the flight path history) is drawn into the map
+   images themselves, so it stays for the whole flight and shows at every
+   zoom level. You can zoom over the whole flight after landing.
+
+9. **Zoom buttons on the Map view.** The full screen Map view now has "-"
+   and "+" on the F1 and F2 buttons to zoom out and in. The other three
+   buttons are blank for now. No-fly display, announcements and stick
+   shake are set in the menu (Settings) as before.
+
+## New features/changes - General
+
+10. **Triangle edits per field, for all models.** In 8.x, triangle edits
+   made in the Map Browser were kept for each combination of model and
+   field. They are now kept per field and used by every model you fly
+   there. A new menu item, "Clear field triangle edits", clears them for
+   the current field (all models). "Clear all data and settings" is now
+   "Clear model data and settings".
+
+11. **Better automatic zoom.** The map view used to jump to the widest
+    zoom level, and stay there, whenever the model went behind the bottom
+    edge of the map (the maps usually share their bottom edge). It now
+    zooms out only when a wider map actually shows the model, and goes
+    straight to the first one that does.
+
+12. **Transmitter clock check.** If the transmitter's date and time are
+    more than 15 hours away from the GPS time, the app says "check TX
+    date/time". The IGC log files use the transmitter's date.
+
+13. **DFM-Rscu rescue circles on the map.** If you use DFM-Rscu, tick
+    Settings/"Show DFM-Rscu Circles" to see its circling area on the Map
+    view.
+
+14. Light and dark modes and coloured ribbons now work properly on all
+    screens. The dark mode background is now black.
+
+15. The app's version is shown in the title of its main menu, and its
+    messages start with "Maps:" so you can tell them from other apps'.
+
+16. The Triangle view says "No Triangles" when the field has no triangle
+    course.
+
+## Bug fixes
+
+17. The Map Browser could make the transmitter stop the app (CPU) when
+    the zoom keys were pressed quickly or held. Map images now load only
+    when the keys have stopped, at most one per second.
+
+18. Leaving the Map Browser could make a DS-24 II stop the app at the
+    default time limit setting. The app now waits a few seconds after you
+    leave the browser before it reloads your field's map.
+
+19. Map images that are no longer needed are now freed, so the
+    transmitter doesn't run out of memory for new ones.
+
+20. The DS-24 II drew the ribbon colours wrong (yellow came out cyan) when
+    drawing into the map image. The app corrects this on transmitter
+    firmware up to 6.06; JETI has a fix for a later firmware release.
+
 # Release Notes for Version 8.11 of DFM-Maps
 
 ## Bug fixes:

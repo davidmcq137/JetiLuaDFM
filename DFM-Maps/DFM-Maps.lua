@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1221b"
+appInfo.version = "10.0.1221c"
 -- The DS-24 II firmware swaps red and blue when a renderer draws into an
 -- image (see ribbon.prepare); JETI will fix it in a later release. Swap them
 -- back on a real TX (no debug library; the emulator has one and draws right)
@@ -5794,19 +5794,22 @@ local function init()
       local fn = appInfo.Dir .. "State.jsn"
       local st = jsonDecode(io.readall(fn), fn)
       if type(st) ~= "table" then st = {} end
-      if (tonumber(st.cpuNotice) or 0) < 1 then
+      -- cpuNotice: raise the number when the wording changes, so every
+      -- pilot sees the new text once (2: 10.0.1221c, the real menu path)
+      if (tonumber(st.cpuNotice) or 0) < 2 then
 	 -- the other two Lua runtime settings are factory defaults, so the
 	 -- box names only the multiplier; the console has all three
-	 print(appInfo.Name .. ": Lua console, F1, Lua runtime setting: " ..
+	 print(appInfo.Name .. ": Applications, User Applications, F1, F1 " ..
+		  "(Lua runtime setting): " ..
 		  "Time limit multiplier 300%, Measure Fullscreen telemetry No, " ..
 		  "Use fixed time budget Yes")
 	 -- onlyInfo: an OK button only. The emulator draws textLine1 (bold)
 	 -- at the top, textLine2 under it, and boldText last, in large bold
-	 if form.question("Maps needs Lua time limit mult. 300%",
-			  "Lua console, F1: Time limit multiplier",
+	 if form.question("Maps recommends Lua time limit 300%",
+			  "User Applications, F1, F1: Time limit multiplier",
 			  "This message is not shown again",
 			  0, true, 0) == 1 then
-	    st.cpuNotice = 1
+	    st.cpuNotice = 2
 	    local f = io.open(fn, "w")
 	    if f then
 	       io.write(f, json.encode(st))
