@@ -65,15 +65,26 @@ for his detailed reports.
    levels (Google zoom 16, 15 and 14, starting at 16), which keeps the
    memory for the map images within what the transmitter has.
 
-8. **Long flight history drawn into the map.** With more than 100 history
-   points, the ribbon (the flight path history) is drawn into the map
-   images themselves, so it stays for the whole flight and shows at every
-   zoom level. You can zoom over the whole flight after landing.
+8. **Unlimited flight history.** With more than 100 history points, the
+   ribbon (the flight path history) is drawn into the map images
+   themselves, so its length is no longer limited: it keeps the whole
+   flight and shows at every zoom level. You can zoom over the whole
+   flight after landing.
+
+   **To keep the ribbon drawing, one of the app's telemetry windows must
+   be on the screen for the whole flight:** either the full screen Map
+   view or the small status window. The app draws the ribbon into the map
+   only while one of them is shown, so if you switch to other screens,
+   that part of the flight is missing. That's why the small status window
+   was added: put it on a screen you fly with, alongside your other
+   telemetry.
 
 9. **Zoom buttons on the Map view.** The full screen Map view now has "-"
-   and "+" on the F1 and F2 buttons to zoom out and in. The other three
-   buttons are blank for now. No-fly display, announcements and stick
-   shake are set in the menu (Settings) as before.
+   and "+" on the F1 and F2 buttons to zoom out and in. To show these
+   buttons, press ESC while the Map view is on the screen; press ESC again
+   to get the transmitter's usual buttons back. The other three buttons
+   are blank for now. No-fly display, announcements and stick shake are
+   set in the menu (Settings) as before.
 
 ## New features/changes - General
 
