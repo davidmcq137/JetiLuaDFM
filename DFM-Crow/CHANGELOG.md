@@ -100,3 +100,18 @@ his reports.
     test curve were part of the app package. They are gone. The app's
     description on the website is up to date again, with the setup steps,
     the mixer direction check and how to fly the learning passes.
+
+## New features/changes
+
+19. **AutoCrow learns at the same speed on every transmitter.** Until now
+    the trim moved a fixed step each time the transmitter ran the app, so
+    it learned faster on a transmitter that runs apps more often, and
+    slower when other apps keep the transmitter busy. Now the step is
+    scaled by the time that has passed. The default rate of 300 is meant
+    to feel the same as before on a DS-24 with a few apps running; if it
+    feels slower or faster than you are used to, adjust "AutoCrow Rate".
+
+20. **Loop period on the Crow Settings page.** "Loop period avg/max" shows
+    how often the transmitter runs the app, in milliseconds (average, and
+    the longest since you last opened the app's menu). It helps us check the
+    setting above on different transmitters.

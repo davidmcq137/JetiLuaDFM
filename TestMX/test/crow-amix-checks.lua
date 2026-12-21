@@ -107,6 +107,8 @@ local function session(cfg)
       addIntbox = function(_, _, _, _, _, _, cb) cbs.int[#cbs.int + 1] = cb end,
       addSelectbox = function(_, _, _, cb) cbs.select[#cbs.select + 1] = cb end,
       addLink = function(cb) cbs.link[#cbs.link + 1] = cb end,
+      addLabel = function(t) cbs.label[#cbs.label + 1] = t.label end,
+      reinit = function(sub) if forms.init then S.form(sub) end end,
    }, {__index = function() return function() end end})
    local ren = setmetatable({}, {__index = function() return function() end end})
    _G.lcd = setmetatable({renderer = function() return ren end},
@@ -129,9 +131,9 @@ local function session(cfg)
    S.initError = (not ok) and err or nil
    -- the controls the app read in init are the saved items; tests move
    -- them through S.sw
-   function S.loops(n)
+   function S.loops(n, period)
       for i = 1, n do
-	 now = now + 20
+	 now = now + (period or 20)
 	 local okl, e = pcall(app.loop)
 	 if not okl then S.errors[#S.errors + 1] = e; return end
 	 if i % 5 == 0 then
@@ -143,7 +145,7 @@ local function session(cfg)
       end
    end
    function S.form(sub)
-      cbs = {input = {}, check = {}, int = {}, select = {}, link = {}}
+      cbs = {input = {}, check = {}, int = {}, select = {}, link = {}, label = {}}
       S.quiet(); local okf, e = pcall(forms.init, sub); S.loud()
       if not okf then S.errors[#S.errors + 1] = e end
       return cbs
@@ -167,7 +169,7 @@ local function has(log, s) for _, l in ipairs(log) do if l == s then return true
 local function dump(t) return table.concat(t, " | ") end
 local function errs(S) return (S.initError and ("init: " .. S.initError) or "") .. dump(S.errors) end
 local function clean(S) return not S.initError and #S.errors == 0.0 end
-local function run(S, n) S.quiet(); S.loops(n); S.loud() end
+local function run(S, n, period) S.quiet(); S.loops(n, period); S.loud() end
 local function fmt(t) local o = {} for i, v in ipairs(t or {}) do o[i] = string.format("%.3g", v) end return "{" .. table.concat(o, ",") .. "}" end
 
 ---------------------------------------------------------------------------
@@ -347,6 +349,46 @@ S.c.auto.pos = -1; S.c.reset.pos = 1
 run(S, 3)
 check("Crow de: reset message", has(S.log, "msg Crow: Kurve zurückgesetzt") and has(S.log, "msg Crow: ACV jetzt Lua 6"), dump(S.log))
 
+-- 18. learning follows time, not loop() calls: 1 s of up elevator at
+-- 20 ms and at 50 ms loops learns the same (rate 300, stick 0.2: 0.6 per
+-- 25 ms, so 24 per second)
+local learned = {}
+for _, per in ipairs{20, 50} do
+   S = crowSession{}
+   S.c.crow.pos = 1; S.c.auto.pos = 1
+   run(S, 5, per)                           -- settle at the top point
+   S.c.elev.pos = 0.2; run(S, 1000 / per, per); S.c.elev.pos = 0
+   cv = S.curve()
+   learned[per] = cv and cv.trimCurveY[7] or -1
+end
+check("Crow: same learning at 20 and 50 ms loops", math.abs(learned[20] - 24) < 0.01 and
+   math.abs(learned[50] - 24) < 0.01, learned[20] .. " / " .. learned[50])
+
+-- 19. a 1 s stall (another app's long call) adds no more than 100 ms
+S = crowSession{}
+S.c.crow.pos = 1; S.c.auto.pos = 1
+run(S, 5)
+S.c.elev.pos = 0.2; run(S, 1, 1000)
+cv = S.curve()
+check("Crow: a 1 s gap learns only 100 ms worth", clean(S) and math.abs(cv.trimCurveY[7] - 2.4) < 0.01,
+   errs(S) .. " Y7 " .. tostring(cv and cv.trimCurveY[7]))
+
+-- 20. the settings page shows the loop period, average/max, as it was
+-- when the app menu opened; going back to the main page and in again
+-- (slow menu loops meanwhile) doesn't change it
+S = crowSession{}
+run(S, 50, 30)
+S.form(1)
+run(S, 10, 90)
+f = S.form(2)
+local function shownIn(fm) for _, l in ipairs(fm.label) do if l:find("ms$") then return l end end end
+local shown = shownIn(f)
+S.call(f.link[1]) -- back to main menu
+run(S, 10, 90)
+local shown2 = shownIn(S.form(2))
+check("Crow: settings page shows loop period at menu open", shown == "30/30 ms" and shown2 == "30/30 ms",
+   tostring(shown) .. " / " .. tostring(shown2))
+
 ---------------------------------------------------------------------------
 -- DFM-Amix (9 points, two-sided: -100, -75 ... 100, centre point 5)
 ---------------------------------------------------------------------------
@@ -468,6 +510,20 @@ check("Amix: small correction sets the point", clean(S) and cv.trimCurveUE[9] ==
 S = amixSession{locale = "de"}
 f = S.form(1)
 check("Amix de: init and form", clean(S) and #f.input == 5, errs(S))
+
+-- 13. Amix learning follows time too, elevator and aileron
+learned = {}
+for _, per in ipairs{20, 50} do
+   S = amixSession{}
+   S.c.main.pos = 1; S.c.autoE.pos = 1; S.c.autoA.pos = 1
+   run(S, 5, per)
+   S.c.elev.pos = 0.2; S.c.ail.pos = -0.2; run(S, 1000 / per, per)
+   cv = S.curve()
+   learned[per] = cv and math.abs(cv.trimCurveE[9] - 24) < 0.01 and math.abs(cv.trimCurveA[9] + 24) < 0.01
+   learned[per .. "v"] = cv and (cv.trimCurveE[9] .. "," .. cv.trimCurveA[9]) or "-"
+end
+check("Amix: same learning at 20 and 50 ms loops", learned[20] and learned[50],
+   learned["20v"] .. " / " .. learned["50v"])
 
 check("all message boxes fit 26 characters", #longMsgs == 0, table.concat(longMsgs, " | "))
 for _, l in ipairs(results) do print(l) end

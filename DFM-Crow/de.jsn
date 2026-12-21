@@ -27,5 +27,6 @@
     "resetCtrl": "Schalter Kurve zurücksetzen",
     "curveReset": "Kurve zurückgesetzt",
     "nowLua": "jetzt Lua",
-    "resetAuto": "Auto an: kein Reset"
+    "resetAuto": "Auto an: kein Reset",
+    "loopTime": "Loop-Periode Mittel/Max"
 }

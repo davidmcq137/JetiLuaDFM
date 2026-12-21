@@ -27,5 +27,6 @@
     "resetCtrl": "Curve reset control",
     "curveReset": "Curve reset",
     "nowLua": "now Lua",
-    "resetAuto": "Auto on: no reset"
+    "resetAuto": "Auto on: no reset",
+    "loopTime": "Loop period avg/max"
 }

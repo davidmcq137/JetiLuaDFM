@@ -38,12 +38,14 @@
                               English voice files; clearing a control in the menu no
                               longer crashes; changing point spacing resets the
                               curve; old manual crow trim code removed; short
-                              messages starting "Crow:"; German texts fixed
+                              messages starting "Crow:"; German texts fixed;
+                              learning speed scaled by time, not by loop()
+                              calls (loopRef), loop period on the settings page
 
    Limitations: 
    
-   1) Does not account for variability of loops/second which can
-   impact the autocrow rate
+   1) (fixed in 1.9: the autocrow rate is now scaled by elapsed time,
+   so the loops/second no longer change it)
 
    2) Fixes lua controls at #1 and #2 for monochrome TXs which can only have two controls
 
@@ -67,6 +69,24 @@ local autoCtrl
 local resetCtrl
 local autoAnnounce -- nil until the first one (the clock can start negative)
 local autoCrowRate
+
+-- Learning speed. Up to Crow 1.8 / Amix 1.5 each loop() call added
+-- rate/10 * stick/10, so the speed depended on how often the TX calls
+-- loop(), which varies by TX and by how many apps run. Now the step is
+-- scaled by the time since the last call: loopRef is the loop period the
+-- old per-call steps were tuned at (Harry, DS-24 I, few apps). 25 ms is a
+-- first guess, to be replaced by a measurement (settings page, "Loop
+-- period"). dtMax caps one step, so a long call by another app (an image
+-- load can take 250 ms) adds no more than 100 ms of learning at once
+local loopRef = 25
+local dtMax = 100
+local lastLoop  -- getTimeCounter() of the last loop() call, nil before the first
+local dtLearn   -- ms of learning for this call, 0..dtMax
+local loopAvg   -- running average loop period, ms
+local loopMax   -- longest loop period since the app menu was last opened
+local backToMain -- true while going back to the main page of the menu
+local loopShown -- "avg/max ms", taken when the app menu opens (the menus
+                -- themselves slow the loop down)
 local luaControlMax = 0.50
 
 local crowConfig={}
@@ -261,6 +281,17 @@ local function initForm(sF)
 
    if sF == 1 then
 
+      -- the loop period up to now, for the settings page, taken when the
+      -- menu opens (not when coming back from a page); the next opening
+      -- shows the longest since this one
+      if backToMain then
+	 backToMain = false
+      else
+	 loopShown = string.format("%d/%d ms", math.floor((loopAvg or 0) + 0.5),
+				   math.floor(loopMax or 0))
+	 loopMax = nil
+      end
+
       form.addRow(2)
       form.addLabel({label=lang.crowControl, width=220})
       form.addInputbox(crowCtrl, true, crowCtrlChanged)
@@ -290,7 +321,7 @@ local function initForm(sF)
       
    elseif sF == 2 then
    
-      form.addLink((function() form.reinit(1) end),
+      form.addLink((function() backToMain = true; form.reinit(1) end),
 	 {label = lang.backMain,font=FONT_BOLD})
       
       form.addRow(2)
@@ -314,12 +345,16 @@ local function initForm(sF)
       announcePointsIndex = form.addCheckbox(announcePoints, announcePointsChanged)
 
       form.addRow(2)
+      form.addLabel({label=lang.loopTime, width=220})
+      form.addLabel({label=loopShown or "-", alignRight=true})
+
+      form.addRow(2)
       form.addLink(rstCurve, {label=lang.reset ..">>", width=220})
       
       form.setFocusedRow(1)
       
    else
-      form.addLink((function() form.reinit(1) end),
+      form.addLink((function() backToMain = true; form.reinit(1) end),
 	 {label = lang.backMain,font=FONT_BOLD})
 
       
@@ -362,6 +397,19 @@ local function loop()
    local highestSet
    local swr
    local notZero
+
+   -- time since the last call, for the learning step and the "Loop
+   -- period" row on the settings page
+   local now = system.getTimeCounter()
+   if lastLoop then
+      local dt = now - lastLoop
+      if loopAvg then loopAvg = loopAvg + (dt - loopAvg) / 128 else loopAvg = dt end
+      if not loopMax or dt > loopMax then loopMax = dt end
+      dtLearn = math.max(0, math.min(dt, dtMax))
+   else
+      dtLearn = loopRef
+   end
+   lastLoop = now
 
    swc = ctrlValue(crowCtrl)
    swa = ctrlValue(autoCtrl)
@@ -437,7 +485,7 @@ local function loop()
 	    end
 	 end
 	 
-	 incT = (autoCrowRate / 10) * (swe / 10)
+	 incT = (autoCrowRate / 10) * (swe / 10) * dtLearn / loopRef
 	 crowConfig.trimCurveY[crowConfig.trimPoint] = crowConfig.trimCurveY[crowConfig.trimPoint] + incT
 	 crowConfig.trimCurveY[crowConfig.trimPoint] =
 	    math.max(math.min(crowConfig.trimCurveY[crowConfig.trimPoint], 100), -100)

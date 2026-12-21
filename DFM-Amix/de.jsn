@@ -34,5 +34,6 @@
     "autoAilCtrl": "Automix Querruder-Geber",
     "appSettings": "App-Einstellungen",
     "teleE": "Höhenruder Mischkurve",
-    "teleA": "Querruder Mischkurve"
+    "teleA": "Querruder Mischkurve",
+    "loopTime": "Loop-Periode Mittel/Max"
 }

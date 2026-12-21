@@ -34,5 +34,6 @@
     "autoAilCtrl": "Automix Aileron Control",
     "appSettings": "App settings",
     "teleE": "Elevator Mix Curve",
-    "teleA": "Aileron Mix Curve"
+    "teleA": "Aileron Mix Curve",
+    "loopTime": "Loop period avg/max"
 }
