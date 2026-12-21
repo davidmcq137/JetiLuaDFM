@@ -28,7 +28,7 @@ and video.
    control was assigned that way: then the app trimmed even with the stick
    centred.
 
-3. **If the app says "DFM-Amix: AME now Lua N"** (or AMA), another app has
+3. **If the app says "Amix: AME now Lua N"** (or AMA), another app has
    taken the Lua control DFM-Amix used before. Change your elevator (or
    aileron) mixer to Lua control N. (See item 5.)
 
@@ -69,7 +69,21 @@ and video.
 10. **A damaged curve file stopped the app.** If the curve file was left
     empty or cut short (for example by a power-off while it was being
     written), the app stopped with a Lua error at every start. Now it
-    starts with new curves and tells you "no saved config".
+    starts with new curves and tells you "Amix: Starting a new curve".
 
 11. **Clearing a control in the menu** no longer stops the app with a Lua
     error. With no main control assigned, the app's outputs go to 0.
+
+12. **Menu in German.** The menu and the telemetry window names were
+    English only; they now follow the transmitter's language (English or
+    German). The German title was "Adaptiver Krähenmischer", taken from
+    DFM-Crow; it is now "Adaptiver Mischer".
+
+13. **Messages fit the screen.** Messages were often too long for the
+    transmitter's one-line message box and lost their start and end. They
+    are now short and start with "Amix:", so you can tell which app is
+    talking. The full text also goes to the Lua console.
+
+14. A test curve file that was part of the app package is gone, and the
+    app's description on the website is up to date again, with the setup
+    steps, the mixer direction check and how to fly the learning passes.

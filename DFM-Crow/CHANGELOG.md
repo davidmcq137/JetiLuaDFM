@@ -27,7 +27,7 @@ his reports.
    **elevator** control was assigned that way: then AutoCrow trimmed even
    with the stick centred.
 
-3. **If the app says "DFM-Crow: ACV now Lua N"**, another app has taken
+3. **If the app says "Crow: ACV now Lua N"**, another app has taken
    the Lua control DFM-Crow used before. Change your elevator mixer to Lua
    control N. (See item 5.)
 
@@ -63,7 +63,7 @@ his reports.
 9. **A damaged curve file stopped the app.** If the curve file was left
    empty or cut short (for example by a power-off while it was being
    written), the app stopped with a Lua error at every start. Now it
-   starts with a new curve and tells you "no saved config".
+   starts with a new curve and tells you "Crow: Starting a new curve".
 
 10. **Changing "Crow curve point spacing"** (linear/log) now resets the
     curve. Before, the learned trims stayed but moved to different crow
@@ -79,6 +79,24 @@ his reports.
     1.0 had no menu entry any more, but a control set back then still
     worked and could not be cleared. That code is gone.
 
-14. Smaller fixes: a missing elevator control can no longer cause a Lua
+14. **The reset switch with AutoCrow on.** The reset only works with
+    AutoCrow off (so you can't wipe the curve by accident while learning).
+    It used to do nothing without a word; now you see "Crow: Auto on: no
+    reset".
+
+15. **Messages fit the screen.** Messages were often too long for the
+    transmitter's one-line message box and lost their start and end. They
+    are now short and start with "Crow:", so you can tell which app is
+    talking. The full text also goes to the Lua console.
+
+16. **German texts.** The menu label and the message for the curve reset
+    were swapped, and "AutoCrow Elevator Control" wasn't translated.
+
+17. Smaller fixes: a missing elevator control can no longer cause a Lua
     error with AutoCrow on, and two internal variables no longer leak into
     other apps.
+
+18. **Smaller download.** Five old development versions of the app and a
+    test curve were part of the app package. They are gone. The app's
+    description on the website is up to date again, with the setup steps,
+    the mixer direction check and how to fly the learning passes.

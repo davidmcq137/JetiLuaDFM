@@ -37,7 +37,8 @@
                               no longer stops the app; other languages fall back to
                               English voice files; clearing a control in the menu no
                               longer crashes; changing point spacing resets the
-                              curve; old manual crow trim code removed
+                              curve; old manual crow trim code removed; short
+                              messages starting "Crow:"; German texts fixed
 
    Limitations: 
    
@@ -90,6 +91,14 @@ local autoCrowSpacing
 
 local lang
 local locale
+local lastSwr
+
+-- a message box: one short line, about 26 characters on a DS-24, starting
+-- with the 4-letter app name (pilots run several apps); the console gets it too
+local function appMsg(s)
+   print(appShort .. ": " .. s)
+   system.messageBox("Crow: " .. s)
+end
 
 local function setLanguage()
 
@@ -174,7 +183,7 @@ local function crowCtrlChanged(value)
    local info = value and system.getSwitchInfo(value)
    crowCtrl = value
    if info and not info.proportional then
-      system.messageBox(lang.pleaseProp)
+      appMsg(lang.pleaseProp)
    end
    system.pSave("crowCtrl", crowCtrl)
 end
@@ -183,7 +192,7 @@ local function elevCtrlChanged(value)
    local info = value and system.getSwitchInfo(value)
    elevCtrl = value
    if info and not info.proportional then
-      system.messageBox(lang.pleaseProp)
+      appMsg(lang.pleaseProp)
    end
    system.pSave("elevCtrl", elevCtrl)
 end
@@ -370,10 +379,14 @@ local function loop()
       -- in case we see the reset for many loops, only do the message once
       -- but reset each time
       if notZero then
-	 system.messageBox(appShort ..": " .. lang.curveReset)
+	 appMsg(lang.curveReset)
       end
       rstCurve()
+   elseif swa == 1 and swr == 1 and lastSwr ~= 1 then
+      -- reset is ignored while auto is on: say so, once per flip
+      appMsg(lang.resetAuto)
    end
+   lastSwr = swr
    
    if swc then
       if reverseCrow then swc = -swc end
@@ -569,12 +582,12 @@ local function destroy()
    
    ff = io.open(modelFile, "w") 
    if not ff then
-      system.messageBox(appShort .. ": " .. lang.cannotOpen)
+      appMsg(lang.cannotOpen)
       return
    end
    if not io.write(ff,json.encode(crowConfig)) then
       io.close(ff)
-      system.messageBox(appShort .. ": " .. lang.cannotWrite)
+      appMsg(lang.cannotWrite)
       return
    end
    io.close(ff)
@@ -618,7 +631,7 @@ local function init()
    or crowConfig.tPoints < 5 or crowConfig.tPoints > 9 then
       crowConfig = {jsnVersion = 1.1}
       crowConfig.tPoints = 7
-      system.messageBox(appShort .. lang.noSave)
+      appMsg(lang.noSave)
    end
 
    crowCtrl        = system.pLoad("crowCtrl")
@@ -693,7 +706,7 @@ local function init()
       if not monoChrome then
 	 if lastCtrl and lastCtrl ~= acvCtrl then
 	    -- another app has its number: the mixer now reads that app
-	    system.messageBox(appShort .. ": ACV now Lua " .. acvCtrl)
+	    appMsg("ACV " .. lang.nowLua .. " " .. acvCtrl)
 	    print(appShort .. ": ACV was Lua " .. lastCtrl .. ", now Lua " .. acvCtrl ..
 		     ": check the elevator mixer")
 	 end
@@ -704,7 +717,7 @@ local function init()
    end
 
    if not acvCtrl then -- or not fmCtrl then
-      system.messageBox(appShort .. ": " .. lang.cannotReg)
+      appMsg(lang.cannotReg)
    end
 
 

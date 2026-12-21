@@ -31,6 +31,7 @@ do
 end
 local realio, realprint = io, print
 local results, fails = {}, 0
+local longMsgs = {} -- message boxes over 26 characters
 
 local function check(name, cond, detail)
    if not cond then fails = fails + 1 end
@@ -93,7 +94,10 @@ local function session(cfg)
       playFile = function(f) L("file " .. f) end,
       playNumber = function(v) L("num " .. tostring(v)) end,
       playBeep = function() L("beep") end,
-      messageBox = function(s) L("msg " .. s) end,
+      messageBox = function(s)
+	 L("msg " .. s)
+	 if utf8.len(s) > 26 then longMsgs[#longMsgs + 1] = s end
+      end,
    }
    -- the form: remember the callbacks by kind, in order
    local cbs
@@ -140,16 +144,16 @@ local function session(cfg)
    end
    function S.form(sub)
       cbs = {input = {}, check = {}, int = {}, select = {}, link = {}}
-      local okf, e = pcall(forms.init, sub)
+      S.quiet(); local okf, e = pcall(forms.init, sub); S.loud()
       if not okf then S.errors[#S.errors + 1] = e end
       return cbs
    end
    function S.call(f, ...)
-      local okc, e = pcall(f, ...)
+      S.quiet(); local okc, e = pcall(f, ...); S.loud()
       if not okc then S.errors[#S.errors + 1] = e end
    end
    function S.curve()
-      local okd, e = pcall(app.destroy)
+      S.quiet(); local okd, e = pcall(app.destroy); S.loud()
       if not okd then S.errors[#S.errors + 1] = e end
       for _, t in pairs(S.files) do return cj.decode(t) end
    end
@@ -236,10 +240,10 @@ S = crowSession{saved = {acvCtrl = 7}}
 check("Crow: ACV keeps last session's number", S.regs[1] == 7 and S.saved.acvCtrl == 7, dump(S.regs))
 S = crowSession{saved = {acvCtrl = 5}, busy = {[5] = true}}
 check("Crow: ACV moved -> warning and saved", S.regs[1] == 6 and S.saved.acvCtrl == 6 and
-   has(S.log, "msg DFM-Crow: ACV now Lua 6"), dump(S.regs) .. " / " .. dump(S.log))
+   has(S.log, "msg Crow: ACV now Lua 6"), dump(S.regs) .. " / " .. dump(S.log))
 S = crowSession{}
 check("Crow: first start takes 5, no warning", S.regs[1] == 5 and S.saved.acvCtrl == 5 and
-   not has(S.log, "msg DFM-Crow: ACV now Lua 5"), dump(S.regs))
+   not has(S.log, "msg Crow: ACV now Lua 5"), dump(S.regs))
 
 -- 6. a damaged curve file: a new curve, no Lua error
 for _, t in ipairs{{"empty", ""}, {"cut short", '{"tPoints":7,"trimCurveX":[0,16'},
@@ -286,7 +290,7 @@ run(S, 20)
 S.c.auto.pos = -1; S.c.reset.pos = 1
 run(S, 5)
 cv = S.curve()
-check("Crow: reset switch zeroes the curve", clean(S) and cv.trimCurveY[7] == 0.0 and has(S.log, "msg DFM-Crow: Curve reset"),
+check("Crow: reset switch zeroes the curve", clean(S) and cv.trimCurveY[7] == 0.0 and has(S.log, "msg Crow: Curve reset"),
    errs(S) .. dump(S.log))
 
 -- 11. an elevator control the TX can't report: no Lua error
@@ -301,7 +305,7 @@ f = S.form(1)
 local lsw = sw("L2", "SE", 1)
 S.call(f.input[1], lsw)
 check("Crow: logical switch crow is saved", clean(S) and S.saved.crowCtrl == lsw and
-   has(S.log, "msg Please set control to Proportional"), errs(S))
+   has(S.log, "msg Crow: Needs proportional"), errs(S))
 
 -- 13. a manual trim control saved by a pre-1.0 version does nothing
 S = crowSession{saved = {trimCtrl = sw("P5", "P", 1)}}
@@ -323,6 +327,25 @@ run(S, 5)
 cv = S.curve()
 check("Crow: small correction sets the point", clean(S) and cv.trimCurveU[7] == 1 and cv.trimCurveY[7] > 0,
    errs(S) .. " U " .. fmt(cv and cv.trimCurveU) .. " Y " .. fmt(cv and cv.trimCurveY))
+
+-- 16. the reset switch with auto on: curve kept, one message
+S = crowSession{}
+S.c.crow.pos = 1; S.c.auto.pos = 1; S.c.elev.pos = 0.5
+run(S, 20)
+S.c.elev.pos = 0; S.c.reset.pos = 1
+run(S, 10)
+local nmsg = 0
+for _, l in ipairs(S.log) do if l == "msg Crow: Auto on: no reset" then nmsg = nmsg + 1 end end
+cv = S.curve()
+check("Crow: reset with auto on -> kept, one message", clean(S) and cv.trimCurveY[7] > 0 and nmsg == 1, errs(S) .. dump(S.log))
+
+-- 17. German: the reset texts the right way round, messages fit
+S = crowSession{locale = "de", busy = {[5] = true}, saved = {acvCtrl = 5}}
+S.c.crow.pos = 1; S.c.auto.pos = 1; S.c.elev.pos = 0.5
+run(S, 20)
+S.c.auto.pos = -1; S.c.reset.pos = 1
+run(S, 3)
+check("Crow de: reset message", has(S.log, "msg Crow: Kurve zurückgesetzt") and has(S.log, "msg Crow: ACV jetzt Lua 6"), dump(S.log))
 
 ---------------------------------------------------------------------------
 -- DFM-Amix (9 points, two-sided: -100, -75 ... 100, centre point 5)
@@ -389,7 +412,7 @@ S = amixSession{saved = {acvEleCtrl = 7, acvAilCtrl = 8}}
 check("Amix: AME/AMA keep last session's numbers", S.regs[1] == 7 and S.regs[2] == 8, dump(S.regs))
 S = amixSession{saved = {acvEleCtrl = 7, acvAilCtrl = 8}, busy = {[7] = true}}
 check("Amix: AME moved -> warning, AMA kept", S.saved.acvEleCtrl ~= 7 and S.saved.acvAilCtrl == 8 and
-   has(S.log, "msg DFM-Amix: AME now Lua " .. tostring(S.saved.acvEleCtrl)), dump(S.regs) .. " / " .. dump(S.log))
+   has(S.log, "msg Amix: AME now Lua " .. tostring(S.saved.acvEleCtrl)), dump(S.regs) .. " / " .. dump(S.log))
 S = amixSession{}
 check("Amix: first start takes 5 and 6", S.regs[1] == 5 and S.regs[2] == 6, dump(S.regs))
 
@@ -441,6 +464,12 @@ cv = S.curve()
 check("Amix: small correction sets the point", clean(S) and cv.trimCurveUE[9] == 1 and cv.trimCurveE[9] > 0,
    errs(S) .. " UE " .. fmt(cv and cv.trimCurveUE))
 
+-- 12. German labels and window titles from de.jsn
+S = amixSession{locale = "de"}
+f = S.form(1)
+check("Amix de: init and form", clean(S) and #f.input == 5, errs(S))
+
+check("all message boxes fit 26 characters", #longMsgs == 0, table.concat(longMsgs, " | "))
 for _, l in ipairs(results) do print(l) end
 print(string.format("DFM-Crow/DFM-Amix checks: %d run, %d failed", #results, fails))
 os.exit(fails)

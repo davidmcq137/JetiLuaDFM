@@ -58,7 +58,9 @@
                              Automix on/off switch turns that axis's learning off;
                              a damaged config file no longer stops the app; other
                              languages fall back to English voice files; clearing a
-                             control in the menu no longer crashes
+                             control in the menu no longer crashes; menu and
+                             window names from the language files; short
+                             messages starting "Amix:"
 
    Limitations: 
    
@@ -119,6 +121,13 @@ local autoCrowSpacing
 
 local lang
 local locale
+
+-- a message box: one short line, about 26 characters on a DS-24, starting
+-- with the 4-letter app name (pilots run several apps); the console gets it too
+local function appMsg(s)
+   print(appShort .. ": " .. s)
+   system.messageBox("Amix: " .. s)
+end
 
 local function setLanguage()
 
@@ -211,7 +220,7 @@ local function crowCtrlChanged(value)
    local info = value and system.getSwitchInfo(value)
    crowCtrl = value
    if info and not info.proportional then
-      system.messageBox(lang.pleaseProp)
+      appMsg(lang.pleaseProp)
    end
    system.pSave("crowCtrl", crowCtrl)
 end
@@ -220,7 +229,7 @@ local function elevCtrlChanged(value)
    local info = value and system.getSwitchInfo(value)
    elevCtrl = value
    if info and not info.proportional then
-      system.messageBox(lang.pleaseProp)
+      appMsg(lang.pleaseProp)
    end
    system.pSave("elevCtrl", elevCtrl)
 end
@@ -229,7 +238,7 @@ local function ailCtrlChanged(value)
    local info = value and system.getSwitchInfo(value)
    ailCtrl = value
    if info and not info.proportional then
-      system.messageBox(lang.pleaseProp)
+      appMsg(lang.pleaseProp)
    end
    system.pSave("ailCtrl", ailCtrl)
 end
@@ -292,36 +301,36 @@ local function initForm(sF)
    if sF == 1 then
 
       form.addRow(2)
-      form.addLabel({label="Main control (Crow or Rudder)", width=220})
+      form.addLabel({label=lang.mainCtrl, width=220})
       form.addInputbox(crowCtrl, true, crowCtrlChanged)
       
       form.addRow(2)
-      form.addLabel({label="Main control 0-100% mode", width=280})
+      form.addLabel({label=lang.oneSided, width=280})
       oneSidedInputIndex = form.addCheckbox(oneSidedInput, oneSidedInputChanged)
 
       form.addRow(2)
-      form.addLabel({label="Main control reverse", width=280})
+      form.addLabel({label=lang.mainRev, width=280})
       reverseCrowIndex = form.addCheckbox(reverseCrow, reverseCrowChanged, {alignRight=true})
       
 
       form.addRow(2)
-      form.addLabel({label="Automix Ele on/off control", width=230})
+      form.addLabel({label=lang.autoEleOnOff, width=230})
       form.addInputbox(autoEleCtrl, true, autoEleCtrlChanged, {width=90,alignRight=true})      
       
       form.addRow(2)
-      form.addLabel({label="Automix Elevator control", width=220})
+      form.addLabel({label=lang.autoEleCtrl, width=220})
       form.addInputbox(elevCtrl, true, elevCtrlChanged, {width=100, alignRight=true})
 
       form.addRow(2)
-      form.addLabel({label="Automix Ail on/off control", width=230})
+      form.addLabel({label=lang.autoAilOnOff, width=230})
       form.addInputbox(autoAilCtrl, true, autoAilCtrlChanged, {width=90,alignRight=true})
 
       form.addRow(2)
-      form.addLabel({label="Automix Aileron Control", width=220})
+      form.addLabel({label=lang.autoAilCtrl, width=220})
       form.addInputbox(ailCtrl, true, ailCtrlChanged, {width=100, alignRight=true})      
 
       form.addRow(2)
-      form.addLink((function() form.reinit(2) end), {label = "App settings" .. ">>", width=220})
+      form.addLink((function() form.reinit(2) end), {label = lang.appSettings .. ">>", width=220})
 	 
       form.addRow(1)
       form.addLabel({label= appShort..".lua " .. lang.version .. " " .. amixVersion .." ",
@@ -761,7 +770,7 @@ local function teleWindowA()
 	    lcd.setColor(0,255,0)
 	    iSize = 4
 	 else
-	    lcd.setColor(0,255,0)
+	    lcd.setColor(255,0,0)
 	    iSize = 3
 	 end
 	 lcd.drawCircle(xpix(crowConfig.trimCurveX[i]), ypix(crowConfig.trimCurveA[i]), iSize)
@@ -798,12 +807,12 @@ local function destroy()
 
    ff = io.open(modelFile, "w") 
    if not ff then
-      system.messageBox(appShort .. ": " .. lang.cannotOpen)
+      appMsg(lang.cannotOpen)
       return
    end
    if not io.write(ff,json.encode(crowConfig)) then
       io.close(ff)
-      system.messageBox(appShort .. ": " .. lang.cannotWrite)
+      appMsg(lang.cannotWrite)
       return
    end
    io.close(ff)
@@ -838,7 +847,7 @@ local function init()
    end
    if (not crowConfig.trimCurveX) or (crowConfig.jsnVersion ~= jsnVersion)
    or (crowConfig.tPoints ~= 9) or (crowConfig.centerPoint ~= 1 and crowConfig.centerPoint ~= 5) then
-      system.messageBox(appShort .. lang.noSave)
+      appMsg(lang.noSave)
       crowConfig = {}
       crowConfig.jsnVersion = jsnVersion
       crowConfig.tPoints = 9
@@ -888,9 +897,9 @@ local function init()
 
    initCrow()
 
-   system.registerForm(1, MENU_APPS, "Adaptive Mixer", initForm)
-   system.registerTelemetry(1, "Elevator Mix Curve", 2, teleWindowE) 
-   system.registerTelemetry(2, "Aileron Mix Curve", 2, teleWindowA)   
+   system.registerForm(1, MENU_APPS, lang.formTitle, initForm)
+   system.registerTelemetry(1, lang.teleE, 2, teleWindowE) 
+   system.registerTelemetry(2, lang.teleA, 2, teleWindowA)   
 
    -- start searching for free lua controls
    -- fixed for DS-16 to controls 1 and 2
@@ -931,11 +940,11 @@ local function init()
       end
       -- another app has a number: that mixer now reads the other app
       if acvEleCtrl and lastEle and lastEle ~= acvEleCtrl then
-	 system.messageBox(appShort .. ": AME now Lua " .. acvEleCtrl)
+	 appMsg("AME " .. lang.nowLua .. " " .. acvEleCtrl)
 	 print(appShort .. ": AME was Lua " .. lastEle .. ", now Lua " .. acvEleCtrl ..
 		  ": check the elevator mixer")
       elseif acvAilCtrl and lastAil and lastAil ~= acvAilCtrl then
-	 system.messageBox(appShort .. ": AMA now Lua " .. acvAilCtrl)
+	 appMsg("AMA " .. lang.nowLua .. " " .. acvAilCtrl)
       end
       if acvAilCtrl and lastAil and lastAil ~= acvAilCtrl then
 	 print(appShort .. ": AMA was Lua " .. lastAil .. ", now Lua " .. acvAilCtrl ..
@@ -960,7 +969,7 @@ local function init()
    end
 
    if not acvEleCtrl or not acvAilCtrl then
-      system.messageBox(appShort .. ": " .. lang.cannotReg)
+      appMsg(lang.cannotReg)
    end
 
    print(appShort .. ": gc count " .. collectgarbage("count"))

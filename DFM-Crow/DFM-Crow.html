@@ -7,50 +7,115 @@
 <body>
     <h1>DFM-Crow.lua</h1>
     <iframe width="320" height="240" src="https://www.youtube.com/embed/pbjQKxGaWno" title="Jeti - auto-trim a multi point curve for crow brake (butterfly) elevator compensation, episode 1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-    
+
     <p class="ShortDescription">
       Create a mixing curve that corrects pitch trim over the range of crow.
-  </p>
-  <p>
-      Inspired by the OpenTX implementation done by Mike Shellim.
-  </p>
-<p>
-Version 1.6
-</p>
--- Now allows logcial switch for crow control. 
-<p>
-Version 1.7 Nov 2025
-</p>
--- New switch to zero crow curve, announce unset points defaults to off
-<p>
-    <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Crow-Screen118.png"></img>
-    <br>
-    <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Crow-Screen119.png"></img>
-    <br>
-    <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Crow-Screen120.png"></img>
-    <br>
-    Example from Multiplex Cularis
-    <br>
-    <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/Cularis.png" width="320"></img>
-</p>
-<h2>Adaptive Crow Trim Mixing</h2>
-<p>This app is used to create a pitch trim curve to be mixed with the elevator control so that pitch trim is compensated across the entire range of Crow.</p>
-<p>
-    The crow mixing controls can be set to any proportional controls, or with a few additional steps and creating a flight mode, it is possible to use the original digital trim buttons</p>
-<p>
-    The app creates a mix curve with pilot-specified spacing (linear or log) and a selctable number of points. The crow trim compensation can be set for each of these points and values in between points are interpolated. 
-</p>
-<p>
-    There is also an autotrim-like capability, called autocrow, where the trim is adjusted by movement of the elevator stick.
-</p>
-<h2>Usage</h2>
-<ol>
-    <li>
-	<p>In the main menu, assign the controls for crow and crow trim</p>
-	<li>
-	    <p>In the settings menu confirm the values of trim step (how far the trim value moves for each press of the crow control</p>
-	    <li>If you want to use autocrow, use that menu to select an on/off switch to enable autocrow, set the elevator control, and confirm rate and expo settings
-	    </li>
-</ol>
+    </p>
+    <p>
+      Inspired by the OpenTX implementation done by Mike Shellim, at the
+      suggestion of Harry Curzon.
+    </p>
+    <p>
+      Version 1.9 (December 2026): fixes from a full code review. Controls
+      with two-way off are read correctly, a point counts as set only after
+      you have trimmed there, and the app keeps its Lua control number. See
+      the release notes (CHANGELOG.md) for what to check after updating.
+    </p>
+    <p>
+      <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Crow-Screen118.png"></img>
+      <br>
+      <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Crow-Screen119.png"></img>
+      <br>
+      <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Crow-Screen120.png"></img>
+      <br>
+      Example from Multiplex Cularis
+      <br>
+      <img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/Cularis.png" width="320"></img>
+    </p>
+
+    <h2>Adaptive Crow Trim Mixing</h2>
+    <p>
+      When crow (butterfly) or air brakes are deployed, a glider usually
+      needs a different elevator trim at each brake setting. DFM-Crow builds
+      that pitch trim curve for you. With AutoCrow switched on, you hold the
+      glider at its normal attitude with the elevator stick while you move
+      the crow control. The app slowly moves the trim at the current crow
+      position in the direction you are holding the stick, until you no
+      longer need to hold it. One or two passes are usually enough, instead
+      of many test flights.
+    </p>
+    <p>
+      The curve has 5 to 9 points (7 by default) along the crow travel. The
+      first point, crow retracted, is always zero; values between points are
+      interpolated. The curve is saved for each model on the transmitter.
+    </p>
+
+    <h2>Setting up</h2>
+    <ol>
+      <li><b>Main menu, Crow Control:</b> the stick or slider that deploys
+        crow. Use "Reverse Crow Control" if the curve fills from the wrong
+        end (crow retracted must be the left end of the telemetry window).
+        A logical switch also works, giving only "retracted" and "full".</li>
+      <li><b>AutoCrow on/off control:</b> a switch that turns learning on.</li>
+      <li><b>AutoCrow Elevator Control:</b> the elevator stick.</li>
+      <li><b>Curve reset control</b> (optional): a switch that sets the whole
+        curve back to zero. It works only while AutoCrow is off.</li>
+      <li><b>Add the mixer.</b> The app's output is the Lua control "ACV"
+        (Adaptive Crow Value). In the model setup, add a free mix from ACV
+        to the elevator. Its full range (±100% on the curve) is half of the
+        control's travel, so set the mix amount to suit your model.</li>
+      <li><b>Check the direction on the ground.</b> Switch AutoCrow on,
+        deploy some crow, and hold a little up elevator: over a few seconds
+        the elevator should move further up. If it moves down, reverse the
+        mix. With the mix the wrong way round, AutoCrow would fight you in
+        the air.</li>
+    </ol>
+    <p>
+      If the app shows "Crow: ACV now Lua N", another app has taken the Lua
+      control number DFM-Crow used before; change the mixer to Lua control N.
+    </p>
+
+    <h2>Flying the learning passes</h2>
+    <ol>
+      <li>At a safe height, trim the glider for normal flight with crow
+        retracted.</li>
+      <li>Switch AutoCrow on. You hear "Auto crow" every few seconds while
+        it is on.</li>
+      <li>Deploy crow a step at a time. At each step, hold the glider at its
+        normal attitude with the elevator. As the trim builds up, ease off
+        the stick. When you no longer need to hold it, move on to the next
+        step.</li>
+      <li>Untrimmed points above the highest point you have trimmed take
+        its value, so the curve is usable as it builds. With "Announce Unset
+        Trim Points" on and AutoCrow on, the app says the point number each
+        time you reach a point not yet trimmed.</li>
+      <li><b>Switch AutoCrow off before you land.</b> While it is on, any
+        elevator you hold with crow out (such as the flare) changes the
+        curve.</li>
+    </ol>
+
+    <h2>Crow Settings</h2>
+    <ul>
+      <li><b>Number of Crow curve points</b> (5 to 9): changing it resets
+        the curve.</li>
+      <li><b>Crow curve point spacing:</b> Linear spaces the points evenly;
+        Log puts more of them near the start of the crow travel, where trim
+        changes fastest on many gliders. Changing it resets the curve.</li>
+      <li><b>AutoCrow Rate</b> (default 300): how fast the trim follows the
+        elevator stick.</li>
+      <li><b>AutoCrow Expo:</b> Linear; -Expo reacts more to small stick
+        movements; +Expo reacts less to them.</li>
+      <li><b>Announce Unset Trim Points</b> (default off).</li>
+      <li><b>Reset mix curve:</b> sets every point back to zero.</li>
+    </ul>
+
+    <h2>The telemetry window</h2>
+    <p>
+      "Crow Mix Curve" shows the curve. Trimmed points are blue, untrimmed
+      points red. The larger box marks the point nearest the crow control,
+      with its value below it; the small square is the value being sent now,
+      also shown as a number at the top left. "Auto" appears in red while
+      AutoCrow is on.
+    </p>
 </body>
 </html>

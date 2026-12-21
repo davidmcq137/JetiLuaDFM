@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>#Title</title>
+  <title>DFM-Amix</title>
 </head>
 <body>
     <h1>DFM-Amix.lua</h1>
@@ -18,30 +18,100 @@
 	to a built-in mix curve.
     </p>
     <p>
-	Version 1.3
+	Version 1.6 (December 2026): fixes from a full code review. Controls
+	with two-way off are read correctly, a point counts as set only after
+	you have trimmed there, and the app keeps its Lua control numbers. See
+	the release notes (CHANGELOG.md) for what to check after updating.
     </p>
     <p><img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Amix-Screen011.png"></img></p>
     <p><img src="https://raw.githubusercontent.com/davidmcq137/JetiLuaDFM/dev/StaticAppScr/DFM-Amix-Screen012.png"></img></p>
-    <h2>Adaptive Knife EdgeMixing</h2>
-    <p>This app is used to create a pitch and a roll trim curve to be mixed with
-    the elevator and aileron controls so that aileron and elevator trim is
-    compensated across the entire range of rudder motion in knife-edge flight.</p>
+
+    <h2>Adaptive Knife Edge Mixing</h2>
     <p>
-	The aileron and elevator mixing controls can be set to be any proportional controls.
+	In knife-edge flight, the rudder needed to hold the model up usually
+	also makes it pitch and roll, by different amounts at different rudder
+	positions. DFM-Amix builds two correction curves over the rudder
+	travel, one for elevator and one for aileron. With learning switched
+	on, you fly knife edge and hold the model on line with elevator and
+	aileron. The app slowly moves the correction at the current rudder
+	position in the direction you are holding each stick, until you no
+	longer need to hold it.
     </p>
     <p>
-	There is an instructional video by Harry Curzon on how to set up and use
-	this app, check out Harry's Youtube channel
+	Each curve has 9 points from full left to full right rudder, in steps
+	of 25%. The centre point is always zero; values between points are
+	interpolated. The curves are saved for each model on the transmitter.
+	There is an instructional video by Harry Curzon on how to set up and
+	use this app on his YouTube channel.
     </p>
-    <h2>Usage</h2>
+    <p>
+	With "Main control 0-100% mode" ticked, the main control is one-sided
+	(for example crow), and the app works like DFM-Crow with two outputs.
+	Changing this setting resets both curves.
+    </p>
+
+    <h2>Setting up</h2>
     <ol>
-	<li>Assign the main control (e.g. Rudder) and make sure to set it to proportional</li>
-	<li>Assign the controls for Rudder, Aileron and Alevator, they also must
-	be set to proportional</li>
-	<li>Assign a switch to enable adjustment of the Elevator (Automix Elevator control)</li>
-	<li>Assign a switch to enable adjustment of the Aileron (Automix Aileron control)</li>
-	<li>You may wish to set the Aileron and Elevator switches to the same
-	physical switch</li>
+	<li><b>Main control (Crow or Rudder):</b> the rudder stick for knife
+	edge. Use "Main control reverse" if the curves fill from the wrong
+	side.</li>
+	<li><b>Automix Ele on/off control</b> and <b>Automix Ail on/off
+	control:</b> switches that turn learning on for each axis. You may set
+	both to the same physical switch.</li>
+	<li><b>Automix Elevator control</b> and <b>Automix Aileron Control:</b>
+	the elevator and aileron sticks.</li>
+	<li><b>Add the mixers.</b> The app's outputs are the Lua controls "AME"
+	(elevator) and "AMA" (aileron). In the model setup, add a free mix from
+	AME to the elevator and one from AMA to the ailerons. The full range of
+	a curve (±100%) is half of the control's travel, so set the mix amounts
+	to suit your model.</li>
+	<li><b>Check the directions on the ground.</b> Switch elevator learning
+	on, give some rudder, and hold a little up elevator: over a few seconds
+	the elevator should move further up. Do the same with aileron. If a
+	surface moves the other way, reverse that mix. With a mix the wrong way
+	round, the app would fight you in the air.</li>
     </ol>
+    <p>
+	If the app shows "Amix: AME now Lua N" (or AMA), another app has taken
+	the Lua control number DFM-Amix used before; change that mixer to Lua
+	control N.
+    </p>
+
+    <h2>Flying the learning passes</h2>
+    <ol>
+	<li>Switch learning on for one or both axes. You hear "Auto mix" every
+	few seconds while it is on.</li>
+	<li>Fly knife-edge passes with different amounts of rudder, both ways.
+	Hold the model on line with elevator and aileron, and ease off the
+	sticks as the correction builds up.</li>
+	<li>Untrimmed points beyond the outermost point you have trimmed on
+	each side take its value, so the curves are usable as they build.
+	With "Announce Unset Trim Points" on (the default), the app says how
+	many steps from centre you are each time you reach a point not yet
+	trimmed.</li>
+	<li><b>Switch learning off</b> before normal flying, takeoff and
+	landing: while it is on, any elevator or aileron you hold with rudder
+	in changes the curves.</li>
+	<li>When you are happy with the curves, you can read the point values
+	from the telemetry windows and enter them in a built-in curve mix, then
+	remove the app.</li>
+    </ol>
+
+    <h2>App settings</h2>
+    <ul>
+	<li><b>AutoMix Rate</b> (default 300): how fast the corrections follow
+	the sticks.</li>
+	<li><b>Announce Unset Trim Points</b> (default on).</li>
+	<li><b>Reset mix curve:</b> sets both curves back to zero.</li>
+    </ul>
+
+    <h2>The telemetry windows</h2>
+    <p>
+	"Elevator Mix Curve" and "Aileron Mix Curve" show the two curves, with
+	the vertical line at centre rudder. The larger box marks the point
+	nearest the rudder position, with its value below it; the small square
+	is the value being sent now, also shown as a number at the top left.
+	"Auto" appears in red while learning is on for that axis.
+    </p>
 </body>
 </html>
