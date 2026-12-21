@@ -87,7 +87,13 @@ local lengthMult = {1.0, 0.001, 3.2808, 1.0936, 0.0006214}
 local speedUnit  = {"m/s", "km/h", "ft/s", "mph", "kt."}
 local speedMult  = {1.0, 3.6, 3.2800, 2.2369, 1.9438}
 
+-- display unit per telemetry sensor from the model file, see scanModel
 local UnIDX = {}
+-- (IDs are signed 32-bit integers, as JETI Lua's integers are: the model
+-- file writes some receiver IDs below 0, so the patterns allow a "-")
+local function modelUnitKey(id, param)
+   return string.format("%d:%d", id, param)
+end
 
 local maxPressCount = 3
 local locale
@@ -254,8 +260,6 @@ local function teleChanged(value, idx)
 	 vCtrl[idx] = 0
       end
 
-      --print("teleSeLa[idx], teleSeUn[idx], UnIDX[teleSeLa[idx]",
-	--    teleSeLa[idx], teleSeUn[idx], UnIDX[teleSeLa[idx]])
 
       -- Jeti uses the parameter UnitIDX in the model file to record non-native units.
       -- A value of 0 indicates native units, which is the first entry in our unit
@@ -265,7 +269,7 @@ local function teleChanged(value, idx)
       -- only telemetry sensors have a UnitIDX; SYS, RSSI and app values
       -- are in their own units
       if value <= maxTele then
-	 teleSeUd[idx] = 1 + (UnIDX[teleSeLa[idx]] or 0)
+	 teleSeUd[idx] = 1 + (UnIDX[modelUnitKey(teleSeId[idx], teleSePa[idx])] or 0)
       else
 	 teleSeUd[idx] = 1
       end
@@ -644,13 +648,32 @@ addAppValues = function()
    end
 end
 
+-- From the model file's text: each telemetry sensor's display unit
+-- (UnitIDX, 0 = native) keyed "ID:Param", and the three receiver IDs.
+-- Found with string patterns instead of json.decode: a 56 KB model file
+-- decodes to a ~263 KB table, a big peak on a DS-16, and only these few
+-- values are needed. It depends on JETI's layout (flat {"Type":"Telem-Dx",
+-- ...} entries), as reading the decoded table did; a value not found
+-- means native units / the receiver offered in the menu
+local function scanModel(text)
+   local units, rx = {}, {}
+   for _, k in ipairs({"Receiver-ID1", "Receiver-ID2", "Rx-ID900"}) do
+      rx[k] = tonumber(string.match(text, '"' .. string.gsub(k, "%-", "%%-") .. '"%s*:%s*(%-?%d+)'))
+   end
+   for e in string.gmatch(text, '{%s*"Type"%s*:%s*"Telem%-Dx"[^{}]*}') do
+      local id = tonumber(string.match(e, '"ID"%s*:%s*(%-?%d+)'))
+      local pa = tonumber(string.match(e, '"Param"%s*:%s*(%d+)'))
+      local ui = tonumber(string.match(e, '"UnitIDX"%s*:%s*(%d+)'))
+      if id and pa and pa > 0 and ui then
+	 units[modelUnitKey(id, pa)] = ui
+      end
+   end
+   return units, rx
+end
+
 local function init()
 
-   local sname
-   local fullname
    local mf 
-   local ff
-   local mdl
 
    local addSensor
    
@@ -751,40 +774,18 @@ local function init()
    
    print("DFM-SWT: Reading ModelFile:", mf)
 
-   -- read the model file and decode into table form. A file that can't
-   -- be read or decoded leaves mdl nil: native units, and every receiver
+   -- the display units and receivers from the model file (scanModel). A
+   -- file that can't be read leaves native units and every receiver
    -- offered in the menu
    
-   ff = io.readall(mf)
-
+   local glob = {}
+   local ff = io.readall(mf)
    if ff then
-      local ok, d = pcall(json.decode, ff)
-      if ok and type(d) == "table" then mdl = d end
+      UnIDX, glob = scanModel(ff)
+      ff = nil
+   else
+      print("DFM-SWT: cannot read the model file " .. mf)
    end
-   ff = nil
-   if not mdl then print("DFM-SWT: cannot read the model file " .. mf) end
-  
-   -- extract all the telem sensors in the file and check on their units displayed
-   -- stored in UnitIDX value ... integer index into table of units
-   -- (in order: a Param 0 entry names the device for the entries after it)
-
-   local det = mdl and type(mdl["Telem-Detect"]) == "table" and mdl["Telem-Detect"].Data
-   if type(det) == "table" then
-      for _, sen in ipairs(det) do
-	 if sen.Param == 0 then
-	    sname = sen.Label
-	 elseif sen.Label then
-	    if not sname then
-	       print("DFM-SWT - sname nil", sen.Param, sen.Label)
-	       sname = "---"
-	    end
-	    fullname = sname .. "." .. sen.Label
-	    UnIDX[fullname] = math.floor(tonumber(sen.UnitIDX) or 0)
-	 end
-      end
-   end
-   local glob = (mdl and type(mdl.Global) == "table" and mdl.Global) or {}
-   mdl = nil
    
    readSensors()
 
