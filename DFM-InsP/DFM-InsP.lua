@@ -67,7 +67,7 @@
 -- major.minor.MMDD plus a letter for each build that day, as DFM-Maps does.
 -- The TX's app list shows only the first 7 characters ("0.95.11"), so the
 -- Settings title shows all of it
-local InsPVersion = "0.95.1201a"
+local InsPVersion = "0.95.1221a"
 
 local LE
 
@@ -218,7 +218,7 @@ local loopCPU = 0
 -- slowest frame is what the TX kills). Set prof.on = false to turn it off.
 -- Each report is also appended to prof.file, opened and closed every time so
 -- a run the TX kills keeps every report written before the kill
-local prof = {on = true, file = "Apps/DFM-InsP/prof.log", sum = {}, n = {}, max = {}, tot = {}, cnt = {}, cpu = {},
+local prof = {on = false, file = "Apps/DFM-InsP/prof.log", sum = {}, n = {}, max = {}, tot = {}, cnt = {}, cpu = {},
 	      top = {}, order = {}}
 
 function prof.start(cb)
