@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1221c"
+appInfo.version = "10.0.1221d"
 -- The DS-24 II firmware swaps red and blue when a renderer draws into an
 -- image (see ribbon.prepare); JETI will fix it in a later release. Swap them
 -- back on a real TX (no debug library; the emulator has one and draws right)
@@ -83,7 +83,9 @@ local function fwSwapsRB(v)
    ma, mi, la, li = tonumber(ma), tonumber(mi), tonumber(la), tonumber(li)
    return ma < la or (ma == la and mi <= li), "read"
 end
-appInfo.fwVersion = system.getVersion and system.getVersion()
+-- "system and": the release build (build/script.lua) runs this file with no
+-- system table to read the version it returns
+appInfo.fwVersion = system and system.getVersion and system.getVersion()
 if debug ~= nil then
    appInfo.swapRB, appInfo.swapWhy = false, "emulator"
 else
