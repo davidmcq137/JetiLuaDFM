@@ -67,10 +67,34 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1221a"
--- a real TX has no debug library; the emulator has one. The TX swaps red and
--- blue in renderer drawing into images (see ribbon.prepare)
-appInfo.swapRB = (debug == nil)
+appInfo.version = "10.0.1221b"
+-- The DS-24 II firmware swaps red and blue when a renderer draws into an
+-- image (see ribbon.prepare); JETI will fix it in a later release. Swap them
+-- back on a real TX (no debug library; the emulator has one and draws right)
+-- with firmware up to lastSwapFW, the last one known to swap (ColorSwap 2.3,
+-- 6.06 build 2463, 2026-12-20). Move it when a release is tested: run
+-- ColorSwap on every new firmware. Major and minor are compared as whole
+-- numbers ("6.10" is after "6.9"); a version that can't be read swaps
+appInfo.lastSwapFW = "6.06"
+local function fwSwapsRB(v)
+   local ma, mi = tostring(v or ""):match("^%s*(%d+)%.(%d+)")
+   local la, li = appInfo.lastSwapFW:match("^(%d+)%.(%d+)")
+   if not ma then return true, "unreadable" end
+   ma, mi, la, li = tonumber(ma), tonumber(mi), tonumber(la), tonumber(li)
+   return ma < la or (ma == la and mi <= li), "read"
+end
+appInfo.fwVersion = system.getVersion and system.getVersion()
+if debug ~= nil then
+   appInfo.swapRB, appInfo.swapWhy = false, "emulator"
+else
+   local why
+   appInfo.swapRB, why = fwSwapsRB(appInfo.fwVersion)
+   appInfo.swapWhy = why == "unreadable" and "firmware version unreadable"
+      or ("last swapping firmware " .. appInfo.lastSwapFW)
+end
+print(string.format("%s: firmware %s, red/blue swap %s (%s)", appInfo.Name,
+		    tostring(appInfo.fwVersion), appInfo.swapRB and "on" or "off",
+		    appInfo.swapWhy))
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep

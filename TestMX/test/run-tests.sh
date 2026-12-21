@@ -212,6 +212,13 @@ if "$LUA" $T/maps-clock.lua > $WORK/maps-clock 2>&1; then
 else
    bad "DFM-Maps clock check"; grep '^FAIL\|^maps-clock\|error' $WORK/maps-clock
 fi
+
+# DFM-Maps' red/blue swap: real DS-24 II up to firmware 6.06 only
+if "$LUA" $T/maps-swap.lua > $WORK/maps-swap 2>&1; then
+   ok "DFM-Maps red/blue swap: $(tail -1 $WORK/maps-swap)"
+else
+   bad "DFM-Maps red/blue swap"; grep '^FAIL\|^maps-swap\|error' $WORK/maps-swap
+fi
 fi
 
 # DFM-HUD against TestMitter's fake Engo glasses (TestMX/devices/engo.lua):
