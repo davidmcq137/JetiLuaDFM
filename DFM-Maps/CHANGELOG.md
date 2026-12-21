@@ -71,13 +71,16 @@ for his detailed reports.
    flight and shows at every zoom level. You can zoom over the whole
    flight after landing.
 
-   **To keep the ribbon drawing, one of the app's telemetry windows must
-   be on the screen for the whole flight:** either the full screen Map
-   view or the small status window. The app draws the ribbon into the map
-   only while one of them is shown, so if you switch to other screens,
-   that part of the flight is missing. That's why the small status window
-   was added: put it on a screen you fly with, alongside your other
-   telemetry.
+   **To keep the ribbon complete, keep one of the app's telemetry windows
+   on the screen during the flight:** either the full screen Map view or
+   the small status window. The app draws the ribbon into the map only
+   while one of them is shown. While neither is, it keeps the newest 20
+   history points (about 20 seconds with the default history sample of
+   1 second) and draws them as soon as a window is back, so you can switch
+   screens for a short while. If you stay away longer, the points that
+   don't fit are left out of the ribbon and the app says "Maps: path pts
+   dropped". That's why the small status window was added: put it on a
+   screen you fly with, alongside your other telemetry.
 
 9. **Zoom buttons on the Map view.** The full screen Map view now has "-"
    and "+" on the F1 and F2 buttons to zoom out and in. To show these
