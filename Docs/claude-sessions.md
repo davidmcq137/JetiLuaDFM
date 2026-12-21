@@ -13,6 +13,8 @@ The user runs **one Claude Code session per app**, named after it:
 | DFM-InsP | Linux | DFM-InsP and its tests |
 | DFM-Rscu | Linux | DFM-Rscu and its flight tests with Harry |
 | DFM-BLE | Linux | DFM-BLE (TX side) and the ESP32 bridge (~/dfmBleESP) |
+| DFM-SWT | Linux | DFM-SWT (Short/Long Switch); checks of DFM-GRat and DFM-Watt sharing their values |
+| DFM-Crow + DFM-Amix | Linux | DFM-Crow and DFM-Amix together (Amix was derived from Crow) |
 | iOS app (dfmBleApp) | Mac | the iOS app; ports of app logic (e.g. InsP variables) |
 
 New sessions for other apps follow the same pattern. Shared tools (TestMitter,
