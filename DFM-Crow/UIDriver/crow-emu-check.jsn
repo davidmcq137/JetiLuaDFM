@@ -1,0 +1,40 @@
+{"config": {"logControls": true, "logAnnouncements": true},
+ "steps": [
+  {"log": "DFM-Crow 1.9 check: crow and elevator assigned in C mode (two-way off, as the assignment dialog often gives a stick), learning, output. Open DFM-Crow from the Applications menu"},
+  {"waitForm": true},
+  {"setInput": "P4", "value": -1},
+  {"setInput": "P2", "value": 0},
+  {"setInput": "SA", "value": -1},
+  {"set": "Crow Control", "value": {"switch": "P4", "mode": "PC"}},
+  {"set": "AutoCrow on/off control", "value": "SA"},
+  {"set": "AutoCrow Elevator Control", "value": {"switch": "P2", "mode": "PC"}},
+  {"close": true},
+  {"wait": "1s"},
+
+  {"log": "crow retracted, auto on, elevator centred: point 1, nothing learned, ACV 0"},
+  {"setInput": "SA", "value": 1},
+  {"wait": "2s"},
+  {"expectControl": "Adaptive Crow Value", "value": 0},
+
+  {"log": "crow at mid, elevator centred: still nothing learned (old: C-mode elevator read +0.5)"},
+  {"setInput": "P4", "value": 0},
+  {"wait": "2s"},
+  {"expectControl": "Adaptive Crow Value", "value": 0},
+  {"waitAudio": "en-auto_crow", "timeout": "4s"},
+
+  {"log": "full crow, up elevator for a moment: the top point learns, ACV goes positive"},
+  {"setInput": "P4", "value": 1},
+  {"wait": "500ms"},
+  {"setInput": "P2", "value": 0.3},
+  {"wait": "300ms"},
+  {"setInput": "P2", "value": 0},
+  {"wait": "500ms"},
+  {"expectControl": "Adaptive Crow Value", "min": 0.02, "max": 0.5},
+
+  {"log": "crow retracted again: ACV back to 0"},
+  {"setInput": "SA", "value": -1},
+  {"setInput": "P4", "value": -1},
+  {"wait": "1s"},
+  {"expectControl": "Adaptive Crow Value", "value": 0},
+  {"log": "crow-emu-check finished"}
+]}

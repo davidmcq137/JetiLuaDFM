@@ -49,6 +49,16 @@
    Version 1.1 - Nov 29,2021 removed mono device detection
    Version 1.2 - Dec 01,2021 started lua control search at control 1 to accommodate DS-16 II
    Version 1.3 - Feb 25,2022 fixed bug .. crash on nil call to math.abs()
+   Version 1.4 - Nov 21,2026 DS-14 detected as monochrome (name was misspelled)
+   Version 1.5 - Nov 21,2026 auto mix announcement works when the clock starts negative
+   Version 1.6 - Dec 21,2026 code review fixes: controls in "C" (0..100%) mode read
+                             correctly; a point counts as set only after a real
+                             correction there; AME/AMA keep their Lua control numbers
+                             when they can, and warn when they move; clearing an
+                             Automix on/off switch turns that axis's learning off;
+                             a damaged config file no longer stops the app; other
+                             languages fall back to English voice files; clearing a
+                             control in the menu no longer crashes
 
    Limitations: 
    
@@ -63,7 +73,7 @@
 
 --]]
 
-local amixVersion = 1.5
+local amixVersion = 1.6
 local appShort="DFM-Amix"
 local appDir = "Apps/"..appShort.."/"
 
@@ -127,8 +137,9 @@ local function setLanguage()
    fp = io.readall(transFile)
 
    if not fp then
-      system.messageBox("DFM-Crow: Missing " .. transFile)
-      -- try for English if no locale support
+      print(appShort .. ": no " .. transFile .. ", using English")
+      -- try for English if no locale support; the voice files follow
+      locale = "en"
       transFile = appDir .. "en.jsn"
       fp = io.readall(transFile)
       if not fp then
@@ -195,33 +206,29 @@ local function initCrow()
    
 end
 
+-- value is nil when the pilot clears the inputbox
 local function crowCtrlChanged(value)
-   local info
+   local info = value and system.getSwitchInfo(value)
    crowCtrl = value
-   info = system.getSwitchInfo(crowCtrl)
-   --print("DFM-Amix: info.mode " .. info.mode)
-   if not info.proportional then
+   if info and not info.proportional then
       system.messageBox(lang.pleaseProp)
-   else
-      system.pSave("crowCtrl", crowCtrl)
    end
+   system.pSave("crowCtrl", crowCtrl)
 end
 
 local function elevCtrlChanged(value)
-   local info
+   local info = value and system.getSwitchInfo(value)
    elevCtrl = value
-   info = system.getSwitchInfo(elevCtrl)
-   if not info.proportional then
+   if info and not info.proportional then
       system.messageBox(lang.pleaseProp)
    end
    system.pSave("elevCtrl", elevCtrl)
 end
 
 local function ailCtrlChanged(value)
-   local info
+   local info = value and system.getSwitchInfo(value)
    ailCtrl = value
-   info = system.getSwitchInfo(ailCtrl)
-   if not info.proportional then
+   if info and not info.proportional then
       system.messageBox(lang.pleaseProp)
    end
    system.pSave("ailCtrl", ailCtrl)
@@ -344,6 +351,23 @@ local function initForm(sF)
    end
 end
 
+-- Value of an assigned control in -1..1, or nil if none is assigned. A
+-- proportional control in "C" mode (two-way off, which the assignment
+-- dialog often gives a stick or slider) reads 0..1 from getSwitchInfo, so
+-- it is mapped back to -1..1
+local function ctrlValue(ctrl)
+   local info
+   local v
+   if not ctrl then return nil end
+   info = system.getSwitchInfo(ctrl)
+   if not info or not info.value then return nil end
+   v = info.value
+   if info.proportional and info.mode and string.find(info.mode, "C") then
+      v = 2 * v - 1
+   end
+   return math.max(-1, math.min(1, v))
+end
+
 local function playNumber(num)
    if num then
       system.playNumber(math.abs(num),0)
@@ -364,30 +388,13 @@ local function loop()
    local highestSetE, highestSetA
    local lowestSetE, lowestSetA
    
-   info = system.getSwitchInfo(crowCtrl)
-   if info then
-      swc = info.value
-   end
-
-   info = system.getSwitchInfo(autoAilCtrl)
-   if info then
-      swaA = info.value
-   end
-   
-   info = system.getSwitchInfo(autoEleCtrl)
-   if info then
-      swaE = info.value
-   end
-
-   info = system.getSwitchInfo(elevCtrl)
-   if info then
-      swe = info.value
-   end
-   
-   info = system.getSwitchInfo(ailCtrl)
-   if info then
-      swl = info.value
-   end
+   -- read fresh each loop: a control cleared in the menu reads nil, so
+   -- clearing an on/off switch turns that axis's learning off
+   swc  = ctrlValue(crowCtrl)
+   swaA = ctrlValue(autoAilCtrl)
+   swaE = ctrlValue(autoEleCtrl)
+   swe  = ctrlValue(elevCtrl)
+   swl  = ctrlValue(ailCtrl)
 
    if swc then
       if reverseCrow then swc = -swc end
@@ -500,17 +507,10 @@ local function loop()
 	       crowConfig.trimCurveE[crowConfig.trimPoint] + incT
 	    crowConfig.trimCurveE[crowConfig.trimPoint] =
 	       math.max(math.min(crowConfig.trimCurveE[crowConfig.trimPoint], 100), -100)
-	    local nonZero = false
-	    if crowConfig.trimPoint > crowConfig.centerPoint then
-	       for i=crowConfig.centerPoint+1, #crowConfig.trimCurveE, 1 do
-		  if crowConfig.trimCurveE[i] ~= 0 then nonZero = true end
-	       end
-	    else
-	       for i = crowConfig.centerPoint-1, 1, -1 do
-		  if crowConfig.trimCurveE[i] ~= 0 then nonZero = true end
-	       end
-	    end
-	    if nonZero then crowConfig.trimCurveUE[crowConfig.trimPoint] = 1 end
+	    -- a point is set only once the pilot has corrected there, not
+	    -- just by passing through it with auto on (0.0, not 0: JETI Lua
+	    -- compares 0.4 == 0 as true)
+	    if incT ~= 0.0 then crowConfig.trimCurveUE[crowConfig.trimPoint] = 1 end
 	 end
 
 	 if ailCtrl and (swaA == 1) then
@@ -519,17 +519,10 @@ local function loop()
 	       crowConfig.trimCurveA[crowConfig.trimPoint] + incT
 	    crowConfig.trimCurveA[crowConfig.trimPoint] =
 	       math.max(math.min(crowConfig.trimCurveA[crowConfig.trimPoint], 100), -100)
-	    local nonZero = false
- 	    if crowConfig.trimPoint > crowConfig.centerPoint then
-	       for i=crowConfig.centerPoint+1, #crowConfig.trimCurveA, 1 do
-		  if crowConfig.trimCurveA[i] ~= 0 then nonZero = true end
-	       end
-	    else
-	       for i = crowConfig.centerPoint-1, 1, -1 do
-		  if crowConfig.trimCurveA[i] ~= 0 then nonZero = true end
-	       end
-	    end
-	    if nonZero then crowConfig.trimCurveUA[crowConfig.trimPoint] = 1 end
+	    -- a point is set only once the pilot has corrected there, not
+	    -- just by passing through it with auto on (0.0, not 0: JETI Lua
+	    -- compares 0.4 == 0 as true)
+	    if incT ~= 0.0 then crowConfig.trimCurveUA[crowConfig.trimPoint] = 1 end
 	 end
 
 	 if crowConfig.trimPoint > crowConfig.centerPoint then
@@ -620,6 +613,11 @@ local function loop()
       if acvAilCtrl then
 	 system.setControl(acvAilCtrl, luaControlMax * mixValA / 100.0, 50)
       end      
+   else
+      -- no main control (cleared in the menu): no offsets
+      mixValE, mixValA = nil, nil
+      if acvEleCtrl then system.setControl(acvEleCtrl, 0, 50) end
+      if acvAilCtrl then system.setControl(acvAilCtrl, 0, 50) end
    end
 end
 
@@ -804,6 +802,7 @@ local function destroy()
       return
    end
    if not io.write(ff,json.encode(crowConfig)) then
+      io.close(ff)
       system.messageBox(appShort .. ": " .. lang.cannotWrite)
       return
    end
@@ -818,14 +817,27 @@ local function init()
    local ff
    local iStart
    local gen2Dev = {"JETI DC-16 II", "JETI DS-16 II", "JETI DC-14 II", "JETI DS-14 II"}
+   local ok, cfg
+   local lastEle, lastAil
    
    setLanguage()
    
    -- Form autoCrow param file name from model name
    modelFile = appDir .. "C-" .. string.gsub(system.getProperty("Model")..".jsn", " ", "_")
    ff = io.readall(modelFile)
-   if ff then crowConfig = json.decode(ff) end
-   if (not crowConfig.trimCurveX) or (crowConfig.jsnVersion ~= jsnVersion) then
+   -- the app writes this file itself, but a write that failed part way
+   -- (power off) can leave it empty or cut short: start a new curve then
+   -- rather than stop with a Lua error
+   if ff then
+      ok, cfg = pcall(json.decode, ff)
+      if ok and type(cfg) == "table" then
+	 crowConfig = cfg
+      else
+	 print(appShort .. ": cannot read " .. modelFile .. ", starting a new curve")
+      end
+   end
+   if (not crowConfig.trimCurveX) or (crowConfig.jsnVersion ~= jsnVersion)
+   or (crowConfig.tPoints ~= 9) or (crowConfig.centerPoint ~= 1 and crowConfig.centerPoint ~= 5) then
       system.messageBox(appShort .. lang.noSave)
       crowConfig = {}
       crowConfig.jsnVersion = jsnVersion
@@ -840,6 +852,8 @@ local function init()
    ailCtrl         = system.pLoad("ailCtrl")
    autoEleCtrl     = system.pLoad("autoEleCtrl")
    autoAilCtrl     = system.pLoad("autoAilCtrl")   
+   lastEle         = system.pLoad("acvEleCtrl")
+   lastAil         = system.pLoad("acvAilCtrl")
    autoCrowRate    = system.pLoad("autoCrowRate", 300)
    autoCrowSens    = system.pLoad("autoCrowSens", 1)
    autoCrowSpacing = system.pLoad("autoCrowSpacing", 1)   
@@ -892,18 +906,43 @@ local function init()
 	    break
 	 end
       end
+      -- the pilot's mixers use AME and AMA by their Lua control numbers,
+      -- so take last session's numbers again if they are still free
+      if lastEle then
+	 acvEleCtrl = system.registerControl(lastEle, "Adaptive Mix Value Elevator", "AME")
+      end
+      if lastAil and lastAil ~= acvEleCtrl then
+	 acvAilCtrl = system.registerControl(lastAil, "Adaptive Mix Value Aileron" , "AMA")
+      end
       local imax = 10
       for i=1,imax,1 do
-	 acvEleCtrl = system.registerControl(1+(iStart+i-2)%10, "Adaptive Mix Value Elevator", "AME")
 	 if acvEleCtrl then break end
+	 local ii = 1+(iStart+i-2)%10
+	 if ii ~= acvAilCtrl and ii ~= lastAil then
+	    acvEleCtrl = system.registerControl(ii, "Adaptive Mix Value Elevator", "AME")
+	 end
       end
       for i=1,imax,1 do
+	 if acvAilCtrl then break end
 	 local ii = 1+(iStart+i-2)%10
 	 if  ii ~= acvEleCtrl then
 	    acvAilCtrl = system.registerControl(ii, "Adaptive Mix Value Aileron" , "AMA")
 	 end
-	 if acvAilCtrl then break end
       end
+      -- another app has a number: that mixer now reads the other app
+      if acvEleCtrl and lastEle and lastEle ~= acvEleCtrl then
+	 system.messageBox(appShort .. ": AME now Lua " .. acvEleCtrl)
+	 print(appShort .. ": AME was Lua " .. lastEle .. ", now Lua " .. acvEleCtrl ..
+		  ": check the elevator mixer")
+      elseif acvAilCtrl and lastAil and lastAil ~= acvAilCtrl then
+	 system.messageBox(appShort .. ": AMA now Lua " .. acvAilCtrl)
+      end
+      if acvAilCtrl and lastAil and lastAil ~= acvAilCtrl then
+	 print(appShort .. ": AMA was Lua " .. lastAil .. ", now Lua " .. acvAilCtrl ..
+		  ": check the aileron mixer")
+      end
+      if acvEleCtrl then system.pSave("acvEleCtrl", acvEleCtrl) end
+      if acvAilCtrl then system.pSave("acvAilCtrl", acvAilCtrl) end
    end
    
    if acvEleCtrl then

@@ -689,7 +689,7 @@ hold in both (checked by JsonProbe against the emulator):
 
 ## 7. The current suite
 
-`TestMX/test/run-tests.sh` runs 69 tests (2026-12-20). The emulator
+`TestMX/test/run-tests.sh` runs 70 tests (2026-12-21). The emulator
 profile is `emu-ds24ii-606` unless another is named. JetiLuaTest, the
 released copy of the tools, has only the first four checks, DFM-Batt,
 `jeti-lc` and the SensorE/SensorL examples (29 tests); the other apps' tests print `SKIP:` there.
@@ -708,6 +708,7 @@ released copy of the tools, has only the first four checks, DFM-Batt,
 | DFM-HUD `engo-test` on `emu-ds24ii-606` and `ds24ii-606` | glasses handshake, config upload, battery polls and well-formed gauge frames, against the fake Engo glasses |
 | DFM-SWT `swt-presses` | 1 press, 2 presses and a long press each pulse their control, with the negative clock and a real model file |
 | DFM-SWT checks (`test/swt-checks.lua`) | 17 cases on stubs: choices found by sensor ID or name after a sensor is added, RSSI by name with a receiver missing, units by the sensor's live unit, the model file scan, controls that keep their numbers, a switch with reduced travel, the German voice fallback; a Lua driver, not a UIDriver script |
+| DFM-Crow/DFM-Amix checks (`test/crow-amix-checks.lua`) | 37 cases on stubs (Crow 1.9, Amix 1.6): controls in "C" (0..100%) mode, a point set only by a real correction (small ones too), unset points following the set one, Lua control numbers kept or moved with a warning, damaged curve files, the English voice fallback, controls cleared in the menu, the reset switch; a Lua driver, not a UIDriver script. `DFM-Crow/UIDriver/crow-emu-check.jsn` and `DFM-Amix/UIDriver/amix-emu-check.jsn` are the real-emulator checks (not in this suite) |
 | DFM-Rscu `rscu-test`, `rscu-controls-test` | inputboxes, mixer calibration, rescue on/off; steering and elevator outputs during a rescue |
 | DFM-Rscu `rscu-hdg-sensor` | heading taken from a GPS course sensor (fixture `rscu-hdg`, SensorE variant `hdg`) |
 | DFM-Rscu `rscu-slow-leg`, `rscu-wind-leg`, `rscu-assist-leg`, `rscu-yaw-leg`, `rscu-yaw-slow` | steering home in SensorE flight models: slowly on the GPS grid, into a strong wind, with a modelled JETI Assist, with a 2 s turn lag and yaw damping, and slow flight where strong yaw damping rocks the model (fixtures `rscu-slow`, `rscu-wind`, `rscu-assist`, `rscu-yaw`, `rscu-yaw-slow`) |

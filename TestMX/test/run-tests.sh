@@ -10,7 +10,8 @@
 # Log/20190926/16-56-45.log, unpacked from 16-56-45.log.gz if missing), and
 # DFM-Maps' scripts on the maps-bds458 (emulator) and maps-bds320 (ds24-508)
 # fixtures (TestMX/testmx-uid.lua), DFM-HUD with fake Engo glasses, and
-# DFM-SWT's press counting with a real model file, DFM-InsP's sequencer, and DFM-Rscu/DFM-Path
+# DFM-SWT's press counting with a real model file, DFM-Crow/DFM-Amix curve
+# learning on stubs, DFM-InsP's sequencer, and DFM-Rscu/DFM-Path
 # rescue and path steering on their own SensorE configs.
 # Exit code: the number of failed tests.
 #
@@ -276,6 +277,17 @@ elif "$LUA" $T/swt-checks.lua > $WORK/swtc 2>&1; then
    ok "DFM-SWT swt-checks: $(tail -1 $WORK/swtc)"
 else
    bad "DFM-SWT swt-checks"; grep -v '^PASS' $WORK/swtc | tail -30
+fi
+
+# DFM-Crow and DFM-Amix on stubs (crow-amix-checks.lua): controls in "C"
+# (0..100%) mode, points set only by a real correction, Lua control
+# numbers kept, damaged curve files, voice fallback, controls cleared in
+# the menu
+if ! has DFM-Crow || ! has DFM-Amix; then skip "DFM-Crow/DFM-Amix crow-amix-checks"
+elif "$LUA" $T/crow-amix-checks.lua > $WORK/crow 2>&1; then
+   ok "DFM-Crow/DFM-Amix crow-amix-checks: $(tail -1 $WORK/crow)"
+else
+   bad "DFM-Crow/DFM-Amix crow-amix-checks"; grep -v '^PASS' $WORK/crow | tail -30
 fi
 
 # DFM-Rscu and DFM-Path on their own SensorE configs (Apps/<App>/SensorE).
