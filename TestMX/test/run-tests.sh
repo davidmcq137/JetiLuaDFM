@@ -51,6 +51,22 @@ if [ ! -f Log/20190926/16-56-45.log ] && [ -f $T/16-56-45.log.gz ]; then
    gunzip -c $T/16-56-45.log.gz > Log/20190926/16-56-45.log
 fi
 
+# every released app (a folder with App.json) loads the way the release
+# build loads it: plain Lua, no TX API, returning its version
+apps=""
+for j in Apps/*/App.json; do
+   [ -f "$j" ] || continue
+   a=${j#Apps/}; a=${a%/App.json}
+   apps="$apps $a"
+done
+if [ -n "$apps" ]; then
+   if "$LUA" $T/app-load.lua $apps > $WORK/app-load 2>&1; then
+      ok "Apps load as in the release build: $(tail -1 $WORK/app-load)"
+   else
+      bad "Apps load as in the release build"; grep -v '^ok:' $WORK/app-load
+   fi
+fi
+
 # GpsTest writes Apps/GpsTest/gpstest.out; keep any existing one
 OUT=Apps/GpsTest/gpstest.out
 [ -f $OUT ] && cp $OUT $OUT.keep
