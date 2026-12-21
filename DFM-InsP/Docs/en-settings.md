@@ -14,3 +14,8 @@ etc then you select this menu item and answer yes to the confirmation
 panel. After that you must restart the app. The simplest way to do this is to
 switch off the transmitter and when it asks if you are sure, say no .. this
 restarts all the apps.
+
+DFM-InsP is designed to run with the transmitter's default Lua time limit
+(Lua console, F1: Time limit multiplier, 150% on current firmware). Only if the
+Lua console reports DFM-InsP as killed, for example when opening Edit Panel,
+raise the multiplier.

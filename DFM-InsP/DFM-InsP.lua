@@ -67,7 +67,7 @@
 -- major.minor.MMDD plus a letter for each build that day, as DFM-Maps does.
 -- The TX's app list shows only the first 7 characters ("0.95.11"), so the
 -- Settings title shows all of it
-local InsPVersion = "0.95.1221a"
+local InsPVersion = "0.95.1221b"
 
 local LE
 
@@ -845,6 +845,88 @@ lua.env = {string=string, math=math, table=table, print=print,
 	   
 }
 
+-- Pilot variable names. Other variables' expressions and gauges with a Lua
+-- input refer to a variable by its name (minV('S1') too), so a rename is
+-- carried into them, a variable in use can't be deleted, and a new name
+-- must be a Lua name that nothing else has
+
+-- names the expressions already use: lua.env as above (not the sensor
+-- labels added to it later), val, _ptr and Lua's keywords
+local reservedNames = {val = true, _ptr = true}
+for k in pairs(lua.env) do reservedNames[k] = true end
+for k in string.gmatch("and break do else elseif end false for function goto if in " ..
+			  "local nil not or repeat return then true until while", "%a+") do
+   reservedNames[k] = true
+end
+
+-- the pattern for a name as a whole word: S1 is not part of S10
+local function namePattern(name)
+   return "%f[%w_]" .. string.gsub(name, "%p", "%%%0") .. "%f[^%w_]"
+end
+
+-- what uses variable name (besides variable self): a list of
+-- {text for the pilot, owner table with a luastring}
+local function nameUsers(name, self)
+   local pat, users = namePattern(name), {}
+   for _, v in ipairs(InsP.variables) do
+      if v ~= self and v.source == "Lua" and v.luastring and v.luastring[1] and
+      string.find(v.luastring[1], pat) then
+	 users[#users + 1] = {what = v.name, owner = v}
+      end
+   end
+   for ip, panel in ipairs(InsP.panels) do
+      for iw, w in ipairs(panel) do
+	 if w.dataSrc == "Lua" and w.luastring and w.luastring[1] and
+	 string.find(w.luastring[1], pat) then
+	    users[#users + 1] = {what = "a gauge", owner = w,
+				 where = "panel " .. ip .. " widget " .. iw ..
+				    " (" .. tostring(w.label or w.type) .. ")"}
+	 end
+      end
+   end
+   return users
+end
+
+-- the reason a variable can't be named name, or nil
+local function badVariableName(name, self)
+   if not string.match(name, "^[%a_][%w_]*$") or reservedNames[name] then
+      return reservedNames[name] and "name in use" or "not a valid name"
+   end
+   for _, v in ipairs(InsP.variables) do
+      if v ~= self and v.name == name then return "name in use" end
+   end
+   for _, f in ipairs(lua.funcext or {}) do
+      if f.name == name or f.name == name .. "(" then return "name in use" end
+   end
+end
+
+-- rename variable var to name in every expression that uses it. Panel
+-- text ('name', luaE:) comes from the website's panel file and isn't
+-- changed, nor are extensions that look a variable up by name: both are
+-- listed on the console
+local function renameVariable(var, name)
+   local old = var.name
+   if old and old ~= "" then
+      local pat = namePattern(old)
+      for _, u in ipairs(nameUsers(old, var)) do
+	 u.owner.luastring[1] = string.gsub(u.owner.luastring[1], pat, name)
+	 print("DFM-InsP: " .. old .. " -> " .. name .. " in " .. (u.where or u.what))
+      end
+      for ip, panel in ipairs(InsP.panels) do
+	 for iw, w in ipairs(panel) do
+	    for _, t in ipairs(type(w.text) == "table" and w.text or {}) do
+	       if type(t) == "string" and string.find(t, pat) then
+		  print("DFM-InsP: panel " .. ip .. " widget " .. iw .. " text still says " ..
+			   old .. " (change it on the website): " .. t)
+		  break
+	       end
+	    end
+	 end
+      end
+   end
+   var.name = name
+end
+
 local pCallErr = 0
 local luaLoadErr = 0
 
@@ -1166,6 +1248,15 @@ local function keyForm(key)
       if key == KEY_2 then -- remove variable
 	 local row = form.getFocusedRow()
 	 if not row or row > #InsP.variables or not InsP.variables[row] then return end
+	 -- refused while another variable or a gauge uses it
+	 local users = nameUsers(InsP.variables[row].name, InsP.variables[row])
+	 if #users > 0 then
+	    for _, u in ipairs(users) do
+	       print("DFM-InsP: " .. InsP.variables[row].name .. " is used by " .. (u.where or u.what))
+	    end
+	    appMsg(InsP.variables[row].name .. " used by " .. users[1].what)
+	    return
+	 end
 	 if InsP.variables[row].source == "Control" then
 	    local cvarName = InsP.variables[row].control
 	    if not cvarName then
@@ -2382,7 +2473,8 @@ local function initForm(sf)
       
    elseif sf == formN.editlua then
       --print("about to luaEdit", subForm, savedRow, savedRow2)
-      LE.luaEdit(InsP.variables, lua.funcext, 0)--savedRow2)
+      -- a variable's own name isn't offered in its expression
+      LE.luaEdit(InsP.variables, lua.funcext, savedRow == 6 and savedRow2 or 0)
 
    elseif sf == formN.luavariables then
 
@@ -2391,7 +2483,16 @@ local function initForm(sf)
       form.setTitle("Lua Variables")
 
       local function changedVariableName(val, i)
-	 InsP.variables[i].name = val
+	 local var = InsP.variables[i]
+	 if val ~= var.name then
+	    local bad = badVariableName(val, var)
+	    if bad then
+	       print("DFM-InsP: can't name a variable " .. val .. ": " .. bad)
+	       appMsg(bad)
+	    else
+	       renameVariable(var, val)
+	    end
+	 end
 	 form.reinit(formN.luavariables)
       end
 
@@ -2910,6 +3011,11 @@ local function loop()
 	    {lr = true,  vib = 1}, {lr = true,  vib = 2},
 	    {lr = true,  vib = 3}, {lr = true,  vib = 4}
 	 }
+
+	 -- the warning limits are set by the gauge's edit form; a gauge given a
+	 -- value without going through it has none, so use the form's defaults
+	 if not widget.minWarn then widget.minWarn = widget.min end
+	 if not widget.maxWarn then widget.maxWarn = widget.max end
 
 	 if val and widget.min then
 	    if not widget.minval then
@@ -5092,7 +5198,7 @@ local function init(icode)
       system.UIDriver.expose("insp", function() return InsP end)
       system.UIDriver.expose("seq", function() return stateSw end)
       system.UIDriver.expose("count", function()
-	 return {panels = #InsP.panelImages, seq = #stateSw} end)
+	 return {panels = #InsP.panelImages, seq = #stateSw, vars = #InsP.variables} end)
    end
 
    local backColors = {

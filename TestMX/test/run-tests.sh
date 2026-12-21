@@ -348,6 +348,8 @@ ip bad-settings insp-bad,insp-aaa
 ip var-units insp-units,insp-aaa
 # virtualGauges without a gaugeRadius, and the gauges after them
 ip virtual-gauge insp-vgauge,insp-aaa --no-form
+# pilot variables used by others: rename carried into them, delete refused
+ip var-refs insp-vars,insp-units,insp-aaa
 
 # jeti-lc (built with testmx by build-testmx.sh): its .lc files must be
 # byte for byte what JETI's luac makes (lc-sample.lc: luac -s, the default;
