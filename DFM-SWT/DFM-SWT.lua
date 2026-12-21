@@ -29,6 +29,10 @@
    Version 0.3 - Oct  2020
    Version 0.4 - Apr  2022
    Version 0.5 - Nov  2024 -- added time of day
+   Version 0.7 - Nov  2026 -- long press when the clock starts negative
+   Version 0.8 - Dec  2026 -- choices found by name/sensor ID, not list
+                              position; no "zero" for a missing value;
+                              controls keep their numbers
 
    Created and tested on DC/DS-24 emulator, tested on DS-24 TX
 
@@ -38,7 +42,7 @@
    with some systems e.g. it makes filenames like Rel._Alt.wav .. so
    need to deal with the dots somehow. Probably can just remove them?
 
-   See line 357:
+   See pressAction():
 
    fn = "/Apps/DFM-SWT/"..locale .."/"..string.gsub(teleSeLs[pC], " ", "_")..".wav"
 
@@ -58,7 +62,7 @@ local function sharedTable(name)
 end
 
 local appName = "Short/Long Switch"
-local SWTVersion= 0.7
+local SWTVersion= 0.8
 local currSwitchState
 local lastSwitchState
 local switch
@@ -120,14 +124,88 @@ local txTRSSIDp = {0,0,0,
 
 		      
 local maxTele
-local maxTxTele
 local maxRSSITele
-local maxAPPTele
 
 local startUp = true
 local upTime = 0
 local pressCount = 0
 local lastUpTime = 0
+
+local function appMsg(s)
+   system.messageBox("SWT: " .. s)
+end
+
+-- "1".."3" for the short presses, "L" for the long press
+local function pressName(i)
+   if i <= maxPressCount then return tostring(i) else return "L" end
+end
+
+-- What press i is set to: "func", "sensor", "sys", "rssi", "app", or nil
+-- for nothing. Taken from the saved sensor ID and name, not from teleSe:
+-- teleSe is a position in sensorLalist, and the positions move when the
+-- model gets a sensor or a receiver more or less, or an app stops
+local function kindOf(i)
+   local s = teleSe[i]
+   if s == 2 then return "func" end
+   if not s or s < 3 then return nil end
+   if teleSeId[i] and teleSeId[i] ~= 0 then return "sensor" end
+   local la = teleSeLa[i] or ""
+   if string.sub(la, 1, 4) == "SYS." then return "sys" end
+   if string.sub(la, 1, 5) == "RSSI." then return "rssi" end
+   if string.sub(la, 1, 4) == "App." then return "app" end
+end
+
+-- Where press i's choice is in sensorLalist now; 1 ("...") if it is not
+-- in the list this time (the setting itself is kept)
+local function listIndex(i)
+   local kind = kindOf(i)
+   if kind == "func" then return 2 end
+   if not kind then return 1 end
+   if kind == "sensor" then
+      for j = 3, maxTele do
+	 if sensorIdlist[j] == teleSeId[i] and sensorPalist[j] == teleSePa[i] then
+	    return j
+	 end
+      end
+   else
+      for j = maxTele + 1, #sensorLalist do
+	 if sensorLalist[j] == teleSeLa[i] then return j end
+      end
+   end
+   print("DFM-SWT: press " .. pressName(i) .. " choice not found: " .. tostring(teleSeLa[i]))
+   return 1
+end
+
+local function ctrlUsed(k)
+   for j = 1, maxPressCount + 1 do
+      if vCtrl[j] == k then return true end
+   end
+   return false
+end
+
+-- Register control k for press i (vCtrl[i] must be 0). True if it worked
+local function tryControl(i, k)
+   if not k or k < 1 or k > 10 or ctrlUsed(k) then return false end
+   local ss = pressName(i)
+   local ic = system.registerControl(k, "Press " .. ss, "SL" .. ss)
+   if not ic then return false end
+   vCtrl[i] = ic
+   system.setControl(ic, -1, 0)
+   ctrlOffTime[i] = 0
+   print("DFM-SWT: control SL" .. ss .. " is control " .. ic)
+   return true
+end
+
+-- Register the first free control for press i; vCtrl[i] = 0 if none is free
+local function newControl(i)
+   for k = 1, 10 do
+      if tryControl(i, k) then return true end
+   end
+   vCtrl[i] = 0
+   appMsg("no free control")
+   print("DFM-SWT: cannot register a control for SL" .. pressName(i))
+   return false
+end
 
 local function switchChanged(value)
    switch = value
@@ -156,12 +234,11 @@ end
 
 local function teleChanged(value, idx)
 
-   local ss
-
    if type(value) ~= "number" then
       print("DFM-SWT - teleChanged - value not number type", type(value))
+      return
    end
-      
+
    if value > 2 then -- a telem sensor
       --print("teleChanged value, idx", value, idx)
       teleSe[idx] = value
@@ -186,36 +263,21 @@ local function teleChanged(value, idx)
       -- tables (lengtUnit and speedUnit) hence the 1 + ...
       -- if UnIDX is nil (should not be) be defensive and use native units ( .. or 0)
 
-      if value <= maxRSSITele then -- if from another app, set to native units
+      -- only telemetry sensors have a UnitIDX; SYS, RSSI and app values
+      -- are in their own units
+      if value <= maxTele then
 	 teleSeUd[idx] = 1 + (UnIDX[teleSeLa[idx]] or 0)
       else
 	 teleSeUd[idx] = 1
       end
-      
+
    elseif value == 2 then -- <function>
       unassignTele(idx)
       teleSe[idx] = value
-      vCtrl[idx] = 0
-      if idx <= maxPressCount then ss = tostring(idx) else ss = "L" end
-      for k=1,10,1 do
-	 local used = false
-	 for j in ipairs(vCtrl) do
-	    if vCtrl[j] == k then used = true end
-	 end
-	 if not used then
-	    vCtrl[idx] = system.registerControl(k, "Press "..ss, "SL"..ss)	 
-	    if vCtrl[idx] then break end
-	 end
-      end
-      if not vCtrl[idx] then
-	 system.messageBox("DFM-SWT cannot register control SW" .. ss)
-	 print("DFM-SWT: cannot register control", idx, "Press "..idx, "SW"..idx)
-      else
-	 print("DFM-SWT: Control SW".. ss .." reg to " .. vCtrl[idx])
-      end
-      if vCtrl[idx] and vCtrl[idx] ~= 0 then
-	 system.setControl(vCtrl[idx], -1, 0)
-	 ctrlOffTime[idx] = 0
+      -- a press that already has its control keeps it
+      if not vCtrl[idx] or vCtrl[idx] == 0 then
+	 vCtrl[idx] = 0
+	 newControl(idx)
       end
 
    elseif value == 1 then -- "..." unassign
@@ -260,63 +322,20 @@ local function initForm(subform)
       form.addLabel({label="Switch", width=220})
       form.addInputbox(switch, true, switchChanged)
 
-      for i = 1, maxPressCount, 1 do
+      for i = 1, maxPressCount + 1, 1 do
+	 local ss = pressName(i)
 	 if teleSe[i] == 2  then
-	    lab = i.." Press - Func SL"..i
+	    lab = ss .. " Press - Func SL" .. ss
 	 else
-	    lab = i .. " Press - Sensor"
+	    lab = ss .. " Press - Sensor"
 	 end
 	 form.addRow(2)
-	 --print("* i, teleSe[i]", i, teleSe[i], maxRSSITele)
-	 if teleSe[i] > maxRSSITele then
-	    --print(">maxRSSITele", maxRSSITele+1, maxAPPTele)
-	    idef = 1
-	    for j=maxRSSITele+1, maxAPPTele, 1 do
-	       --print(i,j,teleSeLa[i], sensorLalist[j])
-	       if teleSeLa[i] == sensorLalist[j] then
-		  --print("match at", j)
-		  idef = j
-		  break
-	       end
-	    end
-	    if idef == 1 then print("no match") end
-	 else
-	    idef = teleSe[i]
-	 end
-
-	    
-	 form.addLabel({label=lab, width=155})	 
+	 idef = listIndex(i)
+	 form.addLabel({label=lab, width=155})
 	 form.addSelectbox(sensorLalist, idef, true,
 			   (function(x) return teleChanged(x, i) end) , {alignRight=true})
       end
-      form.addRow(2)
-      
-      if teleSe[maxPressCount+1] == 2  then
-	 lab = "L Press - Func SLL"
-      else
-	 lab = "L Press - Sensor"
-      end
 
-      if teleSe[maxPressCount+1] > maxRSSITele then
-	 idef = 1
-	 for j=maxRSSITele+1, maxAPPTele, 1 do
-	    --print("L", j, teleSeLa[maxPressCount+1], sensorLalist[j])
-	    if teleSeLa[maxPressCount+1] == sensorLalist[j] then
-	       --print("match at", j)
-	       idef = j
-	       break
-	    end
-	 end
-	 if idef == 1 then print("no match") end	 
-      else
-	 idef = teleSe[maxPressCount + 1]
-      end
-      
-      
-      form.addLabel({label=lab, width=155})
-      form.addSelectbox(sensorLalist, idef, true,
-			(function(x) return teleChanged(x, maxPressCount + 1) end) , {alighRight=true})
-      
       form.addLink((function() form.reinit(2) end), {label = "Units >>", width=140})
       form.addRow(2)
       
@@ -332,28 +351,22 @@ local function initForm(subform)
       for i = 1, maxPressCount + 1, 1 do
 	 form.addRow(2)
 	 if teleSe[i] == 2  then
-	    lab = "Function SL"..i
+	    lab = "Function SL" .. pressName(i)
 	 elseif teleSe[i] > 2 then
 	    lab = teleSeLa[i]
-	    --print("sf2 .. lab: " .. lab)
 	 else
-	    if i == maxPressCount + 1 then
-	       lab = "L Press Units"
-	    else
-	       lab = tostring(i) .." Press Units"
-	    end
+	    lab = pressName(i) .. " Press Units"
 	 end
-	 
+
 	 form.addLabel({label=lab, width=220}) -- was 155
-	 if teleSeUn[i] == "m" and teleSe[i] <= maxTele then
+	 local isSensor = (kindOf(i) == "sensor")
+	 if isSensor and teleSeUn[i] == "m" then
 	    form.addSelectbox(lengthUnit, teleSeUd[i], true,
 			      (function(x) return unitChanged(x, i) end) )
-	 elseif teleSeUn[i] == "m/s" and teleSe[i] <= maxTele then
+	 elseif isSensor and teleSeUn[i] == "m/s" then
 	    form.addSelectbox(speedUnit, teleSeUd[i], true,
 			      (function(x) return unitChanged(x, i) end) )
-	 elseif teleSe[i] <= maxTele then
-	    form.addSelectbox({teleSeUn[i]}, 1, true)			     
-	 elseif teleSe[i] > maxTele then -- display but cannot change SYS telem units
+	 else -- display but cannot change (SYS, RSSI, app values, other units)
 	    form.addSelectbox({teleSeUn[i]}, 1, true)
 	 end
 	 
@@ -370,15 +383,11 @@ local function initForm(subform)
       for i = 1, maxPressCount + 1, 1 do
 	 form.addRow(2)
 	 if teleSe[i] == 2 then
-	    lab = "Function SL"..i
+	    lab = "Function SL" .. pressName(i)
 	 elseif teleSe[i] > 2 then
 	    lab = teleSeLa[i]
 	 else
-	    if i == maxPressCount + 1 then
-	       lab = "L Press Decimals"
-	    else
-	       lab = tostring(i) .." Press Decimals"
-	    end
+	    lab = pressName(i) .. " Press Decimals"
 	 end
 	 form.addLabel({label=lab, width=220}) -- was 155
 	 if teleSeDp and teleSeDp[i] and teleSe[i] > 2 then
@@ -414,16 +423,22 @@ local function readSensors()
    end
 end
 
+-- sv, su: the value and unit the sensor reports on this read. JETI asks
+-- for SI units, but some third-party sensors can be set to report ft,
+-- km/h etc. themselves: so convert only when the sensor reports m or m/s
+-- right now, never by the unit saved when the sensor was chosen (that
+-- would convert a second time if the sensor's setting changed since)
 local function convertUnits(pC, sv, su)
 
    local rv, ru
-   
-   if teleSeUn[pC] == "m" then
-      rv = sv * lengthMult[teleSeUd[pC]]
-      ru = lengthUnit[teleSeUd[pC]]
-   elseif teleSeUn[pC] == "m/s" then
-      rv = sv * speedMult[teleSeUd[pC]]
-      ru = speedUnit[teleSeUd[pC]]
+   local ud = teleSeUd[pC] or 1
+
+   if su == "m" and lengthMult[ud] then
+      rv = sv * lengthMult[ud]
+      ru = lengthUnit[ud]
+   elseif su == "m/s" and speedMult[ud] then
+      rv = sv * speedMult[ud]
+      ru = speedUnit[ud]
    else
       rv = sv
       ru = su
@@ -432,109 +447,98 @@ local function convertUnits(pC, sv, su)
    return rv, ru
 end
 
+local function playClock(dt, withSeconds)
+   local dir = "/Apps/DFM-SWT/" .. locale .. "/"
+   if dt.hour > 0 then
+      system.playNumber(dt.hour, 0)
+   else
+      system.playFile(dir .. "txClock00.wav", AUDIO_QUEUE)
+   end
+   if dt.min == 0 then
+      system.playFile(dir .. "hundred.wav", AUDIO_QUEUE)
+   elseif dt.min > 9 then
+      system.playNumber(dt.min, 0)
+   else
+      system.playFile(dir .. "txClock0" .. dt.min .. ".wav", AUDIO_QUEUE)
+   end
+   if withSeconds then
+      if dt.sec > 9 then
+	 system.playNumber(dt.sec, 0)
+      else
+	 system.playFile(dir .. "txClock0" .. dt.sec .. ".wav", AUDIO_QUEUE)
+      end
+   end
+end
+
 local function pressAction(pC)
 
-   local now
+   local kind = kindOf(pC)
    local value, unit, dp
-   local fn
-   local sensor
-   local txTele, txRSSI, txDateTime
-   
-   --print("pA: pC, teleSe, vCtrl", pC, teleSe[pC], vCtrl[pC])
 
-   now = system.getTimeCounter()
-   fn = "/Apps/DFM-SWT/"..locale .."/"..string.gsub(teleSeLs[pC], " ", "_")..".wav"
-   if emFlag then print("Filename: "..fn) end
-   if teleSe[pC] == 2 then -- channel selected
-      if emFlag then print("DFM-SWT <em>: pC, teleSe[pC]:", pC, teleSe[pC]) end
+   if kind == "func" then
       if vCtrl[pC] and vCtrl[pC] > 0 then
 	 system.setControl(vCtrl[pC], 1, 0)
-	 ctrlOffTime[pC] = now + 100
-	 fn = nil
+	 ctrlOffTime[pC] = system.getTimeCounter() + 100
+      else
+	 print("DFM-SWT: press " .. pressName(pC) .. " has no control")
       end
-   elseif teleSe[pC] > 2 and teleSe[pC] <= maxTele then -- telemetry channel selected
-      sensor = system.getSensorByID(teleSeId[pC], teleSePa[pC])
+      return
+   elseif kind == "sensor" then
+      local sensor = system.getSensorByID(teleSeId[pC], teleSePa[pC])
       if sensor and sensor.valid then
 	 value, unit = convertUnits(pC, sensor.value, sensor.unit)
-	 dp = teleSeDp[pC]
       end
-   elseif teleSe[pC] > maxTele and teleSe[pC] <= maxTxTele then -- Tx tele selected
-      txTele = system.getTxTelemetry()
-      txDateTime = system.getDateTime()
-      --print("SYS Tele - teleSe[pC] - maxTele:", teleSe[pC] - maxTele, teleSeLs[pC])
-      value = txTele[teleSeLs[pC]]
+      dp = teleSeDp[pC]
+   elseif kind == "sys" then
+      if teleSeLs[pC] == "txClock" then
+	 -- the Decimals setting > 0 means "say the seconds too"
+	 playClock(system.getDateTime(), (teleSeDp[pC] or 0) > 0)
+	 return
+      end
+      value = system.getTxTelemetry()[teleSeLs[pC]]
       unit = teleSeUn[pC]
       dp   = teleSeDp[pC]
-   elseif teleSe[pC] > maxTxTele and teleSe[pC] <= maxRSSITele then -- Tx RSSI tele selected
-      txTele = system.getTxTelemetry()
-      txRSSI = txTele["RSSI"]
-      --print("RSSI Tele - teleSe[pC] - maxTxTele:", teleSe[pC] - maxTxTele, teleSeLs[pC])
-      value = txRSSI[teleSe[pC] - maxTxTele]
-      unit = teleSeUn[pC]
-      dp   = teleSeDp[pC]
-   elseif teleSe[pC] > maxRSSITele then -- an app's value
-	 --print(teleSe[pC], sensorLslist[teleSe[pC]])
-	 -- by the saved name: the list position can change between runs
-	 local appname = string.match(teleSeLs[pC] or "", "(.-)%.")
-	 local senname = string.match(teleSeLs[pC] or "", "%.(.*)")
-	 local t = sharedTable(appname)
-	 if t then
-	    for k, v in ipairs(t.label) do
-	       if v == senname then
-		  value, unit, dp = t.value[k], t.unit[k], t.dp[k]
-		  break
-	       end
-	    end
-	 else
-	    print("DFM-SWT: " .. tostring(appname) .. " isn't sharing values (not running?)")
+   elseif kind == "rssi" then
+      -- by name: the menu leaves out the receivers the model doesn't have,
+      -- but the RSSI table always has all six in txTRSSI's order
+      local rssi = system.getTxTelemetry().RSSI
+      for k, v in ipairs(txTRSSI) do
+	 if v == teleSeLs[pC] then
+	    value = rssi and rssi[k]
+	    break
 	 end
-	 
-   else   
-      print("DFM-SWT: Nothing set on pressAction - pC = ", pC)
-   end
-
-   if fn and teleSe[pC] > 1 then
-      if emFlag then
-	 --print("DFM-SWT: playFile:", fn)
-	 --print("DFM-SWT: playNumber:", value, dp, unit)
       end
-      if fn then -- and value then -- and dp and unit then
-	 if teleSeLs[pC] ~= "txClock" then
-	    system.playFile(fn, AUDIO_QUEUE)
-	    -- not ok for dp to be nil, ok for unit to be nil
-	    system.playNumber((value or 0), (dp or 0), unit) 
-	 else
-	    --print("clock", txDateTime.hour, txDateTime.min, txDateTime.sec)
-	    if txDateTime.hour > 0 then
-	       system.playNumber(txDateTime.hour or 0, 0)
-	    else
-	       system.playFile("/Apps/DFM-SWT/"..locale .."/".."txClock00.wav", AUDIO_QUEUE)
-	    end
-	    if txDateTime.min == 0 then
-	       system.playFile("/Apps/DFM-SWT/"..locale .."/".."hundred.wav", AUDIO_QUEUE)
-	    else
-	       if txDateTime.min > 9 then
-		  system.playNumber(txDateTime.min or 0, 0)
-	       else
-		  system.playFile("/Apps/DFM-SWT/"..locale .."/".."txClock0" ..txDateTime.min .. ".wav",
-				  AUDIO_QUEUE)
-	       end
-	    end
-	    if dp > 0 then
-	       if txDateTime.sec > 9 then
-		  system.playNumber(txDateTime.sec or 0, 0)
-	       else
-		  system.playFile("/Apps/DFM-SWT/"..locale .."/".."txClock0" ..txDateTime.sec .. ".wav",
-				  AUDIO_QUEUE)		  
-	       end
+      unit = teleSeUn[pC]
+      dp   = teleSeDp[pC]
+   elseif kind == "app" then
+      local appname = string.match(teleSeLs[pC] or "", "(.-)%.")
+      local senname = string.match(teleSeLs[pC] or "", "%.(.*)")
+      local t = sharedTable(appname)
+      if t then
+	 for k, v in ipairs(t.label) do
+	    if v == senname then
+	       value, unit, dp = t.value[k], t.unit[k], t.dp[k]
+	       break
 	    end
 	 end
       else
-	 print("DFM-SWT: Some play vals nil:")
-	 print(fn, value, dp, unit)
+	 print("DFM-SWT: " .. tostring(appname) .. " isn't sharing values (not running?)")
       end
+   else
+      print("DFM-SWT: Nothing set on pressAction - pC = ", pC)
+      return
    end
-   
+
+   local fn = "/Apps/DFM-SWT/" .. locale .. "/" .. string.gsub(teleSeLs[pC], " ", "_") .. ".wav"
+   if emFlag then print("Filename: " .. fn) end
+   system.playFile(fn, AUDIO_QUEUE)
+   -- no value (sensor lost, app not running): the name only, never "zero"
+   if type(value) == "number" then
+      system.playNumber(value, dp or 0, unit) -- dp must not be nil, unit can be
+   else
+      print("DFM-SWT: no value for " .. tostring(teleSeLa[pC]))
+   end
+
 end
 
 local function loop()
@@ -622,19 +626,16 @@ addAppValues = function()
 	 end
       end
    end
-   maxAPPTele = #sensorLalist
 end
 
 local function init()
 
-   local ic
-   local ss
    local sname
    local fullname
    local mf 
    local ff
    local mdl
-   local sen
+
    local addSensor
    
    
@@ -701,57 +702,26 @@ local function init()
 	 vCtrl[i] = 0
       end
    end
-   --[[
-      for k=1,10,1 do
-	 local used = false
-	 for j in ipairs(vCtrl) do
-	    if vCtrl[j] == k then used = true end
-	 end
-	 if not used then
-	    vCtrl[idx] = system.registerControl(k, "Press "..ss, "SL"..ss)	 
-	    if vCtrl[idx] then break end
-	 end
-      end
 
-   --]]
-
-   -- make a copy of the lua control assignments. assume they mapping to internal controls
-   -- may be changed since last stored with pSave. Just need to remember which entries in vCtrl
-   -- were non-zero, then we repopulate vCtrl
+   -- Register the controls again. The TX's voice and switch assignments
+   -- point at a control's number, so each <Function> press first gets the
+   -- number it had last time (the saved vCtrl), then any free one. The
+   -- presses are the ones set to <Function> (teleSe), not the non-zero
+   -- vCtrl entries: a press whose control failed last time tries again
    
    local kCtrl = {}
-   for k in ipairs(vCtrl) do
-      kCtrl[k] = vCtrl[k]
-      vCtrl[k] = 0
+   for i = 1, maxPressCount + 1 do
+      kCtrl[i] = vCtrl[i]
+      vCtrl[i] = 0
    end
-   
-   for i=1, maxPressCount+1, 1 do
-      if kCtrl[i] and kCtrl[i] ~= 0 then
-	 if i <= maxPressCount then ss = tostring(i) else ss = "L" end
-	 for k=1,10,1 do
-	    local used = false
-	    for j in ipairs(vCtrl) do
-	       if vCtrl[j] == k then used = true end
-	    end
-	    if not used then
-	       ic = system.registerControl(k, "Press "..ss, "SL"..ss)
-	       if ic then break end
-	    end
-	 end
-	 if ic then
-	    vCtrl[i] = ic
-	    print("DFM-SWT: Control SW"..i.." Registered to "..ic)
-	    system.setControl(vCtrl[i], -1, 0)
-	    ctrlOffTime[i] = 0
-	 else
-	    system.messageBox("DFM-SWT: control not registered ".. i, ic)
-	    print("DFM-SWT: Control not registered", i, vCtrl[i])
-	 end
-      end
+   for i = 1, maxPressCount + 1 do
+      if teleSe[i] == 2 then tryControl(i, kCtrl[i]) end
+   end
+   for i = 1, maxPressCount + 1 do
+      if teleSe[i] == 2 and vCtrl[i] == 0 then newControl(i) end
    end
          
 
-   --print("maxTele, maxTxTele, maxRSSITele", maxTele, maxTxTele, maxRSSITele)
    
    system.registerForm(1, MENU_APPS, appName, initForm)
 
@@ -765,56 +735,55 @@ local function init()
    
    print("DFM-SWT: Reading ModelFile:", mf)
 
-   -- read the model file and decode into table form
+   -- read the model file and decode into table form. A file that can't
+   -- be read or decoded leaves mdl nil: native units, and every receiver
+   -- offered in the menu
    
    ff = io.readall(mf)
 
    if ff then
-      mdl = json.decode(ff)
+      local ok, d = pcall(json.decode, ff)
+      if ok and type(d) == "table" then mdl = d end
    end
+   ff = nil
+   if not mdl then print("DFM-SWT: cannot read the model file " .. mf) end
   
    -- extract all the telem sensors in the file and check on their units displayed
    -- stored in UnitIDX value ... integer index into table of units
+   -- (in order: a Param 0 entry names the device for the entries after it)
 
-   if mdl then
-      for k,_ in pairs(mdl["Telem-Detect"].Data) do
-	 sen = {}
-	 for kk,vv in pairs(mdl["Telem-Detect"].Data[k]) do
-	    sen[kk] = vv
-	 end
-	 --print("sen.Param, sen.Label:", sen.Param, sen.Label)
+   local det = mdl and type(mdl["Telem-Detect"]) == "table" and mdl["Telem-Detect"].Data
+   if type(det) == "table" then
+      for _, sen in ipairs(det) do
 	 if sen.Param == 0 then
 	    sname = sen.Label
-	 else
+	 elseif sen.Label then
 	    if not sname then
 	       print("DFM-SWT - sname nil", sen.Param, sen.Label)
 	       sname = "---"
 	    end
 	    fullname = sname .. "." .. sen.Label
-	    UnIDX[fullname] = math.floor(sen.UnitIDX)
+	    UnIDX[fullname] = math.floor(tonumber(sen.UnitIDX) or 0)
 	 end
       end
    end
-   
-   --print("***")
-   --for k,v in pairs(mdl.Global) do
-   --   print(k,v)
-   --end
+   local glob = (mdl and type(mdl.Global) == "table" and mdl.Global) or {}
+   mdl = nil
    
    readSensors()
 
    maxTele = #sensorLalist
 
    -- TEST
-   --mdl.Global["Receiver-ID1"] = 137
+   --glob["Receiver-ID1"] = 137
    
    for k,v in ipairs(txTelem) do
       addSensor = false
-      if     string.find(v, "rx1") and mdl.Global["Receiver-ID1"] ~= 0 then
+      if     string.find(v, "rx1") and glob["Receiver-ID1"] ~= 0 then
 	 addSensor = true
-      elseif string.find(v, "rx2") and mdl.Global["Receiver-ID2"] ~= 0 then
+      elseif string.find(v, "rx2") and glob["Receiver-ID2"] ~= 0 then
 	 addSensor = true
-      elseif string.find(v, "rxB") and mdl.Global["Rx-ID900"]     ~= 0 then
+      elseif string.find(v, "rxB") and glob["Rx-ID900"]     ~= 0 then
 	 addSensor = true
       elseif not string.find(v, "rx") then
 	 addSensor = true
@@ -829,15 +798,14 @@ local function init()
       end
    end
 
-   maxTxTele = #sensorLalist
 
    for k,v in ipairs(txTRSSI) do
       addSensor = false
-      if     string.find(v, "rx1") and mdl.Global["Receiver-ID1"] ~= 0 then
+      if     string.find(v, "rx1") and glob["Receiver-ID1"] ~= 0 then
 	 addSensor = true
-      elseif string.find(v, "rx2") and mdl.Global["Receiver-ID2"] ~= 0 then
+      elseif string.find(v, "rx2") and glob["Receiver-ID2"] ~= 0 then
 	 addSensor = true
-      elseif string.find(v, "rxB") and mdl.Global["Rx-ID900"]     ~= 0 then
+      elseif string.find(v, "rxB") and glob["Rx-ID900"]     ~= 0 then
 	 addSensor = true
       elseif not string.find(v, "rx") then
 	 addSensor = true
