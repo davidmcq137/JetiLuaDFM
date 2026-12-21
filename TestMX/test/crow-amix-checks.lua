@@ -362,7 +362,7 @@ check("Crow de: reset message", has(S.log, "msg Crow: Kurve zurückgesetzt") and
 
 -- 18. learning follows time, not loop() calls: 1 s of up elevator at
 -- 20 ms and at 50 ms loops learns the same (rate 300, stick 0.2: 0.6 per
--- 25 ms, so 24 per second)
+-- 20 ms (loopRef), so 30 per second)
 local learned = {}
 for _, per in ipairs{20, 50} do
    S = crowSession{}
@@ -372,8 +372,8 @@ for _, per in ipairs{20, 50} do
    cv = S.curve()
    learned[per] = cv and cv.trimCurveY[7] or -1
 end
-check("Crow: same learning at 20 and 50 ms loops", math.abs(learned[20] - 24) < 0.01 and
-   math.abs(learned[50] - 24) < 0.01, learned[20] .. " / " .. learned[50])
+check("Crow: same learning at 20 and 50 ms loops", math.abs(learned[20] - 30) < 0.01 and
+   math.abs(learned[50] - 30) < 0.01, learned[20] .. " / " .. learned[50])
 
 -- 19. a 1 s stall (another app's long call) adds no more than 100 ms
 S = crowSession{}
@@ -381,7 +381,7 @@ S.c.crow.pos = 1; S.c.auto.pos = 1
 run(S, 5)
 S.c.elev.pos = 0.2; run(S, 1, 1000)
 cv = S.curve()
-check("Crow: a 1 s gap learns only 100 ms worth", clean(S) and math.abs(cv.trimCurveY[7] - 2.4) < 0.01,
+check("Crow: a 1 s gap learns only 100 ms worth", clean(S) and math.abs(cv.trimCurveY[7] - 3.0) < 0.01,
    errs(S) .. " Y7 " .. tostring(cv and cv.trimCurveY[7]))
 
 -- 20. the settings page shows the loop period, average/max, as it was
@@ -530,7 +530,7 @@ for _, per in ipairs{20, 50} do
    run(S, 5, per)
    S.c.elev.pos = 0.2; S.c.ail.pos = -0.2; run(S, 1000 / per, per)
    cv = S.curve()
-   learned[per] = cv and math.abs(cv.trimCurveE[9] - 24) < 0.01 and math.abs(cv.trimCurveA[9] + 24) < 0.01
+   learned[per] = cv and math.abs(cv.trimCurveE[9] - 30) < 0.01 and math.abs(cv.trimCurveA[9] + 30) < 0.01
    learned[per .. "v"] = cv and (cv.trimCurveE[9] .. "," .. cv.trimCurveA[9]) or "-"
 end
 check("Amix: same learning at 20 and 50 ms loops", learned[20] and learned[50],

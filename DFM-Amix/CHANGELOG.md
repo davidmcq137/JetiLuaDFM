@@ -95,8 +95,9 @@ and video.
     it learned faster on a transmitter that runs apps more often, and
     slower when other apps keep the transmitter busy. Now the step is
     scaled by the time that has passed. The default rate of 300 is meant
-    to feel the same as before on a DS-24 with a few apps running; if it
-    feels slower or faster than you are used to, adjust "AutoMix Rate".
+    to feel the same as before: the DS-24 and the DS-24 II both run the
+    app about every 20 ms, so it is set for 20 ms. If it feels
+    slower or faster than you are used to, adjust "AutoMix Rate".
 
 16. **Loop period on the App settings page.** "Loop period avg/max" shows
     how often the transmitter runs the app, in milliseconds (average, and

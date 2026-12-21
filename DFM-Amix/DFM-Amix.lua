@@ -98,11 +98,11 @@ local autoCrowRate
 -- rate/10 * stick/10, so the speed depended on how often the TX calls
 -- loop(), which varies by TX and by how many apps run. Now the step is
 -- scaled by the time since the last call: loopRef is the loop period the
--- old per-call steps were tuned at (Harry, DS-24 I, few apps). 25 ms is a
--- first guess, to be replaced by a measurement (settings page, "Loop
--- period"). dtMax caps one step, so a long call by another app (an image
+-- old per-call steps were tuned at (Harry, DS-24 I, few apps). Measured
+-- 2026-12-21 on the settings page ("Loop period" avg/max): DS-24 I about
+-- 21/38 ms, DS-24 II 20/28 ms (20/31 with Maps and InsP). dtMax caps one step, so a long call by another app (an image
 -- load can take 250 ms) adds no more than 100 ms of learning at once
-local loopRef = 25
+local loopRef = 20
 local dtMax = 100
 local lastLoop  -- getTimeCounter() of the last loop() call, nil before the first
 local dtLearn   -- ms of learning for this call, 0..dtMax
