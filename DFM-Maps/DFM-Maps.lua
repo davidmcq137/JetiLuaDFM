@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1220a"
+appInfo.version = "10.0.1221a"
 -- a real TX has no debug library; the emulator has one. The TX swaps red and
 -- blue in renderer drawing into images (see ribbon.prepare)
 appInfo.swapRB = (debug == nil)
@@ -125,6 +125,12 @@ const.imageWait = 1
 -- shown at once
 const.zoomSettle = 350
 const.zoomGap = 1000
+-- after leaving the map browser, wait this long (ms) before reloading the
+-- field and decoding its first image (~240 ms on a DS-24 II). The TX kills
+-- an app on its averaged runtime: right after the browser's own decodes and
+-- 15-20 ms frames, that reload got Maps killed at 150% (2026-12-20); a few
+-- seconds later the browser's cost has aged out of the average
+const.browseExitWait = 3000
 const.xOver = 100
 local relBearing
 local nextPylon=0
@@ -1669,6 +1675,7 @@ local function browseRestore()
 
    if not browse.active then return end
    browse.active = false
+   browse.exitTime = system.getTimeCounter()   -- see const.browseExitWait
    browse.MapDisplayed = false
    browse.pendingImage = nil
    browse.pendingDrawn = nil
@@ -5197,7 +5204,12 @@ local function loop()
    -- set lng0, lat0, coslat0 in case not near a field
    -- initField will reset if we are
 
-   if newpos and not gotInitPos then
+   -- the field reload after the map browser waits (const.browseExitWait);
+   -- only time differences: the counter can be negative
+   local sinceExit = browse.exitTime and system.getTimeCounter() - browse.exitTime
+
+   if newpos and not gotInitPos and
+   not (sinceExit and sinceExit < const.browseExitWait) then
       --print("new lat0,lng0")
       lng0 = longitude     
       lat0 = latitude      
@@ -5206,6 +5218,14 @@ local function loop()
       prof.mark("loop before field")
       initField()
       prof.mark("first field image")
+      if sinceExit then
+	 browse.exitTime = nil
+	 if uid then
+	    -- for the tests: ms from leaving the browser to this reload
+	    browse.reloadDelay = sinceExit
+	    uid.event("fieldReloaded", sinceExit)
+	 end
+      end
       clock.start()
    elseif clock.next then
       clock.check()
@@ -5485,7 +5505,8 @@ local function init()
 	 return {currentImage = currentImage, activeField = activeField,
 		 savedSubform = savedSubform, imageFile = img and img.file,
 		 imageWidth = Screen.image_width_px,
-		 telemButtons = system.setTelemetryButton ~= nil}
+		 telemButtons = system.setTelemetryButton ~= nil,
+		 imageLoaded = currentImage ~= nil}
       end)
       uid.expose("noFly", function()
 	 return {inside = noFlyHist.Last, ahead = noFlyHist.LastF,

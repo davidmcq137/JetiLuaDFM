@@ -70,6 +70,10 @@
 
   {"key": "KEY_ESC"},
   {"waitClosed": true},
+  {"log": "after the map browser the field reload waits 3 s (10.0.1221a: the TX killed Maps at 150% reloading right after browsing)"},
+  {"waitEvent": "fieldReloaded"},
+  {"expectState": "browse.reloadDelay", "min": 3000, "max": 4000},
+  {"expectState": "maps.imageLoaded", "value": true},
 
   {"log": "part 2: show the DFM-Maps Map View telemetry window full screen (no key presses needed)"},
   {"waitTelem": 1},
