@@ -38,7 +38,7 @@ cd "$SRC"
 # TXs, and DFM-Batt as the example app
 PATHS="TestMX UIDriver SensorE SensorL GpsTest EnvDump FontDump JsonProbe DFM-Batt"
 # what stays here: this folder, the HUD's fake glasses, other apps' fixtures and test logs
-KEEP='^TestMX/release/|^TestMX/devices/|^TestMX/test/maps-|^TestMX/test/2[0-9-]*.*\.log\.gz$|^TestMX/fixtures/(maps|insp|rscu|dial|model)-'
+KEEP='^TestMX/release/|^TestMX/devices/|^TestMX/test/maps-|^TestMX/test/swt-|^TestMX/test/2[0-9-]*.*\.log\.gz$|^TestMX/fixtures/(maps|insp|rscu|dial|model)-'
 
 LIST=$(mktemp)
 git ls-files -- $PATHS | grep -E -v "$KEEP" > "$LIST"

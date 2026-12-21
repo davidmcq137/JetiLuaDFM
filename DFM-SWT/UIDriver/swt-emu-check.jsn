@@ -1,0 +1,65 @@
+{"config": {"logControls": true, "logAnnouncements": true},
+ "steps": [
+  {"log": "DFM-SWT 0.8 emulator check. Run in the real emulator with the language set to German (Config.jsn language de) and a copy of the 0004Ultr model (it has receivers 1, 2 and 900 MHz, and MGPS.Altitude shown in ft., UnitIDX 2). Open DFM-SWT from the Applications menu"},
+  {"waitForm": true},
+
+  {"log": "set up: SA, 1 press = SYS.txVoltage (no German file), 2 = SYS.txClock, 3 = MGPS.Altitude (de/Altitude.wav exists), L = RSSI.rxBA1 (no German file)"},
+  {"setInput": "SA", "value": -1},
+  {"set": "Switch", "value": "SA"},
+  {"set": "1 Press - Sensor", "value": "SYS.txVoltage"},
+  {"set": "2 Press - Sensor", "value": "SYS.txClock"},
+  {"set": "3 Press - Sensor", "value": "MGPS.Altitude"},
+  {"set": "L Press - Sensor", "value": "RSSI.rxBA1"},
+
+  {"log": "Units page: MGPS.Altitude takes ft. from the model file (UnitIDX found by sensor ID and param in the scanned text)"},
+  {"link": "Units >>"},
+  {"waitSub": 2},
+  {"expect": "MGPS.Altitude", "value": "ft."},
+  {"link": "Back to main menu"},
+  {"waitSub": 1},
+
+  {"log": "Decimals page: the clock row is 'txClock: say seconds' No/Yes"},
+  {"link": "Decimals >>"},
+  {"waitSub": 3},
+  {"expect": "txClock: say seconds", "value": "No"},
+  {"set": "txClock: say seconds", "value": "Yes"},
+  {"wait": "3s"},
+  {"link": "Back to main menu"},
+  {"waitSub": 1},
+  {"close": true},
+  {"wait": "1500ms"},
+
+  {"log": "1 press: txVoltage has no German file, so the English one plays"},
+  {"setInput": "SA", "value": 1, "gap": 100},
+  {"setInput": "SA", "value": -1},
+  {"waitAudio": "en/txVoltage", "timeout": "3s"},
+  {"wait": "3s"},
+
+  {"log": "2 presses: the clock (the emulator's clock is stuck at 12:22)"},
+  {"setInput": "SA", "value": 1, "gap": 100},
+  {"setInput": "SA", "value": -1, "gap": 100},
+  {"setInput": "SA", "value": 1, "gap": 100},
+  {"setInput": "SA", "value": -1},
+  {"waitNumber": 22, "timeout": "3s"},
+  {"wait": "4s"},
+
+  {"log": "3 presses: Altitude from de/, and no number (the sensor isn't live: name only, no zero)"},
+  {"repeat": 3, "steps": [
+    {"setInput": "SA", "value": 1, "gap": 100},
+    {"setInput": "SA", "value": -1, "gap": 100}
+  ]},
+  {"waitAudio": "de/Altitude", "timeout": "3s"},
+  {"wait": "3s"},
+
+  {"log": "long press: rxBA1 has no German file, so the English one plays"},
+  {"setInput": "SA", "value": 1},
+  {"wait": "1500ms"},
+  {"setInput": "SA", "value": -1, "gap": 0},
+  {"waitAudio": "en/rxBA1", "timeout": "3s"},
+
+  {"log": "a switch with reduced travel: 0.8 counts as pressed, -0.8 as released"},
+  {"setInput": "SA", "value": 0.8, "gap": 100},
+  {"setInput": "SA", "value": -0.8},
+  {"waitAudio": "en/txVoltage", "timeout": "3s"},
+  {"log": "swt-emu-check finished"}
+]}

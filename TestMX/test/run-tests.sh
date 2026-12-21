@@ -266,6 +266,18 @@ else
    bad "DFM-SWT swt-presses"; grep -v '^\[UID\]' $WORK/swt | tail -30
 fi
 
+# DFM-SWT's logic on stubs (swt-checks.lua): choices that survive a
+# sensor added between runs, RSSI by name, units by the sensor's live
+# unit, the model file scan, controls that keep their numbers, the
+# German voice fallback. Stubs, because TestMitter can't yet change a
+# model's sensors between two runs (README to-do)
+if ! has DFM-SWT; then skip "DFM-SWT swt-checks"
+elif "$LUA" $T/swt-checks.lua > $WORK/swtc 2>&1; then
+   ok "DFM-SWT swt-checks: $(tail -1 $WORK/swtc)"
+else
+   bad "DFM-SWT swt-checks"; grep -v '^PASS' $WORK/swtc | tail -30
+fi
+
 # DFM-Rscu and DFM-Path on their own SensorE configs (Apps/<App>/SensorE).
 # Emulator profile only: in the emulator Rscu picks its GPS sensors by label
 # (Latitude, Longitude ...), so the scripts need no saved settings
