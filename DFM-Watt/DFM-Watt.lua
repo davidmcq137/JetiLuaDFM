@@ -10,6 +10,8 @@
    Version 0.2 - Jan 30, 2021
    Version 0.3 - Apr 18, 2021
    Version 0.4 - May 13, 2021 Fix log value reporting 10x less than it should have
+   Version 0.5 - Dec 20, 2026 Values shared as the global DFM_Watt (declareGlobal
+                              on 6.05+), not sharedVar; version bumped for it
 
 --]]
 
@@ -27,7 +29,7 @@ local shared = {label = {"BattWatts", "MaxBattWatts"}, value = {0.0, 0.0},
 
 -- Locals for application
 
-local wattVersion= 0.4
+local wattVersion= 0.5
 
 local sensorLalist = { "..." }
 local sensorIdlist = { "..." }

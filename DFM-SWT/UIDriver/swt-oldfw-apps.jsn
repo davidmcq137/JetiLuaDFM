@@ -1,0 +1,29 @@
+{"config": {"logAnnouncements": true},
+ "steps": [
+  {"log": "Old firmware (no declareGlobal): DFM-GRat and DFM-Watt publish plain globals DFM_GRat / DFM_Watt; SWT must list and announce them. Run in the DS-24 (I) emulator (dc-sim, fw 4.24) on a model with SWT, GRat, Watt and UIDriver. Open DFM-SWT from the Applications menu"},
+  {"waitForm": true},
+  {"setInput": "SA", "value": -1},
+  {"set": "Switch", "value": "SA"},
+
+  {"log": "both apps' values are in SWT's list: SWT found the plain globals"},
+  {"set": "1 Press - Sensor", "value": "App.DFM-GRat.GlideRatio"},
+  {"set": "2 Press - Sensor", "value": "App.DFM-Watt.BattWatts"},
+  {"close": true},
+  {"wait": "1500ms"},
+
+  {"log": "1 press: GRat's name, then a number (the value read through DFM_GRat; 0 with no sensors)"},
+  {"setInput": "SA", "value": 1, "gap": 100},
+  {"setInput": "SA", "value": -1},
+  {"waitAudio": "DFM-GRat.GlideRatio", "timeout": "3s"},
+  {"waitNumber": true, "timeout": "3s"},
+  {"wait": "3s"},
+
+  {"log": "2 presses: Watt's name, then a number (through DFM_Watt)"},
+  {"setInput": "SA", "value": 1, "gap": 100},
+  {"setInput": "SA", "value": -1, "gap": 100},
+  {"setInput": "SA", "value": 1, "gap": 100},
+  {"setInput": "SA", "value": -1},
+  {"waitAudio": "DFM-Watt.BattWatts", "timeout": "3s"},
+  {"waitNumber": true, "timeout": "3s"},
+  {"log": "swt-oldfw-apps finished"}
+]}
