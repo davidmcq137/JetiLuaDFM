@@ -127,9 +127,8 @@ local maxTele
 local maxRSSITele
 
 local startUp = true
-local upTime = 0
 local pressCount = 0
-local lastUpTime = 0
+local lastUpTime   -- time of the last press or short release; nil = none
 
 local function appMsg(s)
    system.messageBox("SWT: " .. s)
@@ -191,7 +190,7 @@ local function tryControl(i, k)
    if not ic then return false end
    vCtrl[i] = ic
    system.setControl(ic, -1, 0)
-   ctrlOffTime[i] = 0
+   ctrlOffTime[i] = nil
    print("DFM-SWT: control SL" .. ss .. " is control " .. ic)
    return true
 end
@@ -384,14 +383,21 @@ local function initForm(subform)
 	 form.addRow(2)
 	 if teleSe[i] == 2 then
 	    lab = "Function SL" .. pressName(i)
+	 elseif kindOf(i) == "sys" and teleSeLs[i] == "txClock" then
+	    lab = "txClock: say seconds"
 	 elseif teleSe[i] > 2 then
 	    lab = teleSeLa[i]
 	 else
 	    lab = pressName(i) .. " Press Decimals"
 	 end
 	 form.addLabel({label=lab, width=220}) -- was 155
-	 if teleSeDp and teleSeDp[i] and teleSe[i] > 2 then
-	    form.addIntbox(teleSeDp[i], 0, 2, 0, 0, 1,
+	 if kindOf(i) == "sys" and teleSeLs[i] == "txClock" then
+	    -- the clock has no decimals: this setting says "seconds too"
+	    -- (saved as 0/1; 0.7's default -1 reads as No)
+	    form.addSelectbox({"No", "Yes"}, ((teleSeDp[i] or 0) > 0) and 2 or 1, true,
+			      (function(x) return dpChanged(x - 1, i) end) )
+	 elseif teleSeDp and teleSeDp[i] and teleSe[i] > 2 then
+	    form.addIntbox(math.max(0, teleSeDp[i]), 0, 2, 0, 0, 1,
 			   (function(x) return dpChanged(x, i) end) )
 	 end
       end
@@ -447,25 +453,46 @@ local function convertUnits(pC, sv, su)
    return rv, ru
 end
 
+-- DFM-SWT/<locale>/<name>.wav, or the English one when the locale has
+-- no such file (de/ has only some names; fr, it, cz have no folder).
+-- Each answer is kept, so the card is checked once per name
+local voiceCache = {}
+local function voiceFile(name)
+   local fn = voiceCache[name]
+   if fn then return fn end
+   fn = "/Apps/DFM-SWT/" .. locale .. "/" .. name .. ".wav"
+   if locale ~= "en" then
+      -- io paths have no leading "/" in the emulator (as for the model
+      -- file in init); playFile takes "/Apps/..." on both
+      local f = io.open(emFlag and string.sub(fn, 2) or fn, "r")
+      if f then
+	 io.close(f)
+      else
+	 fn = "/Apps/DFM-SWT/en/" .. name .. ".wav"
+      end
+   end
+   voiceCache[name] = fn
+   return fn
+end
+
 local function playClock(dt, withSeconds)
-   local dir = "/Apps/DFM-SWT/" .. locale .. "/"
    if dt.hour > 0 then
       system.playNumber(dt.hour, 0)
    else
-      system.playFile(dir .. "txClock00.wav", AUDIO_QUEUE)
+      system.playFile(voiceFile("txClock00"), AUDIO_QUEUE)
    end
    if dt.min == 0 then
-      system.playFile(dir .. "hundred.wav", AUDIO_QUEUE)
+      system.playFile(voiceFile("hundred"), AUDIO_QUEUE)
    elseif dt.min > 9 then
       system.playNumber(dt.min, 0)
    else
-      system.playFile(dir .. "txClock0" .. dt.min .. ".wav", AUDIO_QUEUE)
+      system.playFile(voiceFile("txClock0" .. dt.min), AUDIO_QUEUE)
    end
    if withSeconds then
       if dt.sec > 9 then
 	 system.playNumber(dt.sec, 0)
       else
-	 system.playFile(dir .. "txClock0" .. dt.sec .. ".wav", AUDIO_QUEUE)
+	 system.playFile(voiceFile("txClock0" .. dt.sec), AUDIO_QUEUE)
       end
    end
 end
@@ -529,7 +556,7 @@ local function pressAction(pC)
       return
    end
 
-   local fn = "/Apps/DFM-SWT/" .. locale .. "/" .. string.gsub(teleSeLs[pC], " ", "_") .. ".wav"
+   local fn = voiceFile((string.gsub(teleSeLs[pC], " ", "_")))
    if emFlag then print("Filename: " .. fn) end
    system.playFile(fn, AUDIO_QUEUE)
    -- no value (sensor lost, app not running): the name only, never "zero"
@@ -543,53 +570,43 @@ end
 
 local function loop()
 
-   local now
-   
-   currSwitchState= system.getInputsVal(switch)
-   now = system.getTimeCounter()
+   local now = system.getTimeCounter()
 
-   --[[
-   local tt = system.getSwitchInfo(switch)
-   if (tt) then
-      print(currSwitchState,  tt.label, tt.value, tt.proportional, tt.assigned, tt.mode)
-   else
-      print("tt nil", currSwitchState)
-   end
-   --]]
-   
+   -- control pulses end after 100 ms (nil = no pulse running: the clock
+   -- can be negative or zero, so 0 can't mean "not set")
    for i=1, maxPressCount+1 do
-      if ctrlOffTime[i] and ctrlOffTime[i] ~= 0 then
-	 if now > ctrlOffTime[i] then
-	    system.setControl(vCtrl[i], -1, 0)
-	    ctrlOffTime[i] = 0
-	 end
+      if ctrlOffTime[i] and now > ctrlOffTime[i] then
+	 system.setControl(vCtrl[i], -1, 0)
+	 ctrlOffTime[i] = nil
       end
    end
    
-   if now - lastUpTime > t2 then -- N presses done
+   if not switch then return end
+
+   -- pressed = above the middle: not only exactly 1, so a switch with a
+   -- reduced travel, a proportional control or a 3-position switch
+   -- (middle = released) work too
+   local v = system.getInputsVal(switch)
+   currSwitchState = (type(v) == "number" and v > 0)
+
+   if lastUpTime and now - lastUpTime > t2 then -- N presses done
       if pressCount > 0 then
 	 if emFlag then print("DFM-SWT <en>: pressCount:", pressCount) end
 	 if pressCount <= maxPressCount then
 	    pressAction(pressCount)
 	 end
       end
-      lastUpTime = 0
-      upTime = 0
+      lastUpTime = nil
       pressCount = 0
    end
    
    if currSwitchState ~= lastSwitchState then
-      if currSwitchState == 1 then
+      if currSwitchState then -- pressed
 	 startUp = false
-	 if upTime == 0 then
-	    upTime = now
-	 end
 	 lastUpTime = now
-      end
-      if currSwitchState == -1 then
-	 -- lastUpTime 0 = no up since the last reset: a long press (the clock
-	 -- can start negative, so "now - 0 < t1" could be true)
-	 if lastUpTime ~= 0 and now - lastUpTime < t1 then
+      else -- released
+	 -- lastUpTime nil = no press since the last reset: a long press
+	 if lastUpTime and now - lastUpTime < t1 then
 	    pressCount = pressCount + 1
 	    lastUpTime = now
 	 else
@@ -597,8 +614,7 @@ local function loop()
 	       if emFlag then print("DFM-SWT <en>: Long press") end
 	       pressAction(maxPressCount + 1)
 	    end
-	    upTime = 0
-	    lastUpTime = 0
+	    lastUpTime = nil
 	    pressCount = 0
 	 end
       end
