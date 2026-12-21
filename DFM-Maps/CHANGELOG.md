@@ -24,8 +24,10 @@ for his detailed reports.
    **DFM-MapsL.lua**. In the TX's User Applications menu, load DFM-MapsL,
    and remove the old DFM-Maps from the list.
 
-   - DFM-MapsL keeps its settings separately from DFM-Maps, so set up your
-     telemetry sensors and settings again the first time.
+   - DFM-MapsL uses the same settings files as DFM-Maps (in the
+     Apps/DFM-Maps folder), so your sensors and settings carry over. It is a
+     different app to the transmitter, though, so pick its Map view (and
+     the race or status window) again in the TX's Displayed Telemetry menu.
    - The older 320 x 160 maps still work on a DS-24 II, in the TX's
      compatibility mode, but they don't use the full screen.
    - The DS-24 II maps don't work on older transmitters. If you load them
