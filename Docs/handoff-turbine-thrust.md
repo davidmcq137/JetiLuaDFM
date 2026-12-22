@@ -138,6 +138,7 @@ JetCat's web page (sheets say 40, 42 or 44; the measurements had idle at 44).
 | Merlin M70XBL  | 50 | 2.8 | 172 | 70  |
 | Merlin M100XBL | 42 | 4   | 152 | 100 |
 | Merlin M166TS  | 32 | 5.5 | 125 | 166 |
+| Merlin M182NG  | 30 | 5.5 | 124 | 178.5 |
 | Merlin M200XBL | 30 | 7   | 115 | 200 |
 | Merlin M210TS  | 28 | 6   | 122 | 210 |
 | Merlin M250XBL | 28 | 7   | 110 | 250 |
@@ -204,6 +205,7 @@ generic curve. The new files are JAFO's own.
 - P100 measurements: https://www.colorado.edu/aerospace/sites/default/files/attached-files/ospri_pfr.pdf (Figure 38)
 - JetCat data sheet: https://chiefaircraft.com/pub/media/descriptions/pdf/jetcat-data.pdf
 - Merlin: https://jets-munt.com/wp-content/uploads/2020/06/User-Manual-M-XBL.pdf and https://jets-munt.com/wp-content/uploads/2022/08/Manual-JM-1.pdf
+- Merlin M182NG (added 2026-12-21): https://jets-munt.com/wp-content/uploads/2023/04/Manual-JM-1.8-2023.pdf (v1.8/2023 spec table: 124,000 max, 30,000 idle, 5.5 N idle, nominal 18.2 kg = 178.5 N). The same manual confirms the M210TS row; JetsMunt's shop sells the M210TS as "XM210NG".
 - Xicoy: https://www.xicoyturbines.com/X45.html, https://www.xicoyturbines.com/X95.html, https://www.xicoyturbines.com/assets/files/XicoyTurbojetManual.pdf
 - KingTech manual: https://kingtechturbine.lu/media/manual/Manual_KingTech20161111.pdf
 - K-45G test: http://www.bvmjets.com/images/KingTech/K-45G_Review.pdf

@@ -1,6 +1,6 @@
 -- CTU-Dashboard.lua
 
-local wVersion="4.3a"
+local wVersion="4.3b"
 local wAppname="CTU-DFM"
 
 -- Locals for the application

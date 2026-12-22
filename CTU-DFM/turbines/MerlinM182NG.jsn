@@ -1,0 +1,12 @@
+{
+    "turbineName": "MerlinM182NG",
+    "turbineIdleKRPM":30,
+    "turbineMaxKRPM":124,
+    "turbineMaxEGT":800,
+    "turbineThrustTable": [
+	0.67784,
+	0.0,
+	0.0,
+	2.0689E-05
+    ]
+}

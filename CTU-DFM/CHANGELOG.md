@@ -1,10 +1,10 @@
-# Release Notes for Version 4.3a of CTU-DFM
+# Release Notes for Version 4.3b of CTU-DFM
 
 CTU-DFM is a turbine dashboard for the CTU and Xicoy telemetry (RPM, EGT,
 fuel, pump, status), a modified version of Daniel M's CTU app.
 
-Version 4.3a follows 4.2. It is a bug-fix release from a code review: no new
-features. Your settings are kept.
+Version 4.3b follows 4.2. It is a bug-fix release from a code review, with
+new and corrected turbine curves. Your settings are kept.
 
 ## Fixed
 
@@ -60,6 +60,10 @@ temperature.
   idle, 100 N (22.5 lbf) at full.
 - **JetCat P300 corrected:** it showed 58 lbf at full; rated is 300 N
   (67.4 lbf). Idle is now 35 kRPM (was 30) and 14 N, from the data sheet.
+- **New: Merlin M182NG** ("MerlinM182NG"): 30 to 124 kRPM, 5.5 N at idle,
+  18.2 kg (178.5 N, 40.1 lbf) at full. From the JetsMunt manual (v1.8, 2023).
+- **New: Merlin M210TS** ("MerlinM210TS", sold as XM210NG): 28 to 122 kRPM,
+  6 N at idle, 210 N (47.2 lbf) at full. Same manual.
 - **Xicoy X95:** its file had no curve, so thrust always showed "---". Now
   48 to 175 kRPM, 3.8 N at idle, 95 N (21.4 lbf) at full.
 - The Merlin 200XBL file is now strict JSON (7.0E-05 for 7.E-05); its

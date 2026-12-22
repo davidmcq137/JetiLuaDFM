@@ -1,0 +1,12 @@
+{
+    "turbineName": "MerlinM210TS",
+    "turbineIdleKRPM":28,
+    "turbineMaxKRPM":122,
+    "turbineMaxEGT":800,
+    "turbineThrustTable": [
+	0.78765,
+	0.0,
+	0.0,
+	2.5565E-05
+    ]
+}
