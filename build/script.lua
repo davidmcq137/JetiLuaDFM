@@ -5,9 +5,52 @@ local function os_execute(cmd)
    return os.execute(cmd)
 end
 
-local function resample_wav(path)
-   assert(os_execute(string.format("sox %s -r 16000 -c 1 %s/%s", path, output_dir, path)),
-          "sox failure on " .. path)
+local function fsize(path)
+   local fh = io.open(path, "rb")
+   if not fh then return 0 end
+   local n = fh:seek("end")
+   fh:close()
+   return n
+end
+
+-- quote a path for the shell (sound file names have spaces, !, ...)
+local function shq(s)
+   return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
+-- Every .wav in an app's output folder goes to 16 kHz mono (as JETI's own
+-- voice files), in place: the zip gets these, the repo keeps the recordings.
+-- Runs after the app's folder is copied; before 2026-12-21 Maps' files were
+-- resampled first and the copy put the originals back. -G: sox lowers the
+-- gain if resampling would clip. Files already 16 kHz mono or lower are
+-- left alone; a file sox can't read is shipped as it is, with a warning.
+local function resample_wavs(dir)
+   local f = assert(io.popen("find " .. shq(dir) .. " -type f -iname '*.wav'"))
+   local n, before, after = 0, 0, 0
+   for path in f:lines() do
+      local info = io.popen("soxi -r " .. shq(path) .. " 2>/dev/null && soxi -c " .. shq(path) .. " 2>/dev/null")
+      local rate = tonumber(info:read("l") or "")
+      local chans = tonumber(info:read("l") or "")
+      info:close()
+      if not rate or not chans then
+         io.stderr:write("WARNING: sox can't read " .. path .. ", shipped as it is\n")
+      elseif rate > 16000 or chans > 1 then
+         local tmp = path .. ".tmp.wav"
+         local sz0 = fsize(path)
+         if os.execute(string.format("sox -G %s -r 16000 -c 1 %s", shq(path), shq(tmp))) then
+            assert(os.rename(tmp, path))
+            n, before, after = n + 1, before + sz0, after + fsize(path)
+         else
+            os.remove(tmp)
+            io.stderr:write("WARNING: sox failed on " .. path .. ", shipped as it is\n")
+         end
+      end
+   end
+   f:close()
+   if n > 0 then
+      io.stderr:write(string.format("[resample] %s: %d files, %.1f MB -> %.1f MB\n",
+                                    dir, n, before / 1e6, after / 1e6))
+   end
 end
 
 local function listing(path)
@@ -55,6 +98,7 @@ end
 
 local function build_app(app)
    os_execute(string.format("cp -r %s %s", app, output_dir))
+   resample_wavs(string.format("%s/%s", output_dir, app))
 
    -- Find and load the lua source
    local lua_source = string.format('%s.lua', app)
@@ -138,30 +182,10 @@ local function rpad(s, l, c)
   return s .. string.rep(c or ' ', l - #s)
 end
 
-local function mkdirs(xs)
-   local dirs = {}
-   for k, v in ipairs(xs) do
-      dirs[v:match('(.*/)')] = true
-   end
-   assert(not dirs[nil], "unparseable path")
-   for k, _ in pairs(dirs) do
-      assert(os_execute(string.format("mkdir -p %s/%s", output_dir, k)))
-   end
-end
-
 local function main()
    assert(os_execute(string.format("rm -rvf %s", output_dir)))
    assert(os_execute(string.format("mkdir -p %s", output_dir)))
 
-   -- Find and resample all the wav files 
-   local xs = listing("DFM-Maps/Lang/*/Audio/*.wav") or listing("DFM-Maps/Audio/*.wav") 
-
-   mkdirs(xs)
-
-   for k, v in ipairs(xs) do
-      resample_wav(v)
-   end
-   
    local rs = {}
    local go = function(a) 
       table.insert(rs, assert(build_app(a)))
