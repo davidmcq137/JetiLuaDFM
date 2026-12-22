@@ -4,9 +4,9 @@
     "turbineMaxKRPM":175,
     "turbineMaxEGT":800,
     "turbineThrustTable": [
+	0.42228,
 	0.0,
 	0.0,
-	0.0,
-	0.0
+	3.9062E-06
     ]
 }

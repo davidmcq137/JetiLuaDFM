@@ -1,6 +1,6 @@
 -- CTU-Dashboard.lua
 
-local wVersion="4.3"
+local wVersion="4.3a"
 local wAppname="CTU-DFM"
 
 -- Locals for the application
@@ -50,7 +50,6 @@ local fuelWarnTrigger
 local fuelWarnFormItem
 local fuelVoiceFormItem
 local fuelLowFile
-local neverConnected = true
 
 local hexSensorID
 local hexSensorIndex
@@ -689,7 +688,6 @@ local function getFuel(statusSensorID)
 
     if (sensor and sensor.valid) then
        value = sensor.value
-       neverConnected = false
        lastValidFuel = value
        lastValidFuelTime = system.getTimeCounter()
        fuelValid = true
@@ -830,11 +828,26 @@ local function turbineNameChanged(value)
    turbineName = turbineNames[value]
    system.pSave("turbineName", turbineName)
    setTurbineProps(turbineName)
+   system.unregisterTelemetry(1)
+   registerTelemetryForm(cfgSize)
 end
 
 ------------------------------------------------------------------------
 -- Save message config and exit
+local msgSaved -- the ticks as they were when the messages page opened
+
+-- leaving the messages page without "Save & Back" undoes its changes
+local function restoreMsgTicks()
+    if msgSaved and config and config.message then
+        for i, v in pairs(msgSaved) do
+            if config.message[i] then config.message[i].active = v end
+        end
+    end
+    msgSaved = nil
+end
+
 local function saveMsgConfig()
+    msgSaved = nil
     local configEncoded
     configEncoded=json.encode(config)
     local f = io.open(string.format("Apps/%s/%s", wBrand, catalog.ecu[tostring(wbECUType)].file),"w")
@@ -850,6 +863,8 @@ end
 --------------------------------------------------------------------------------
 -- App Config form
 local function initForm(subForm)
+
+    if subForm ~= 2 then restoreMsgTicks() end
 
     local form, addRow, addLabel = form, form.addRow, form.addLabel
     local addIntbox, addCheckbox = form.addIntbox, form.addCheckbox
@@ -893,6 +908,10 @@ local function initForm(subForm)
                 form.addLink((function() form.reinit(1) end), {label = textMessage.message.menuLabelBack,font=FONT_BOLD})
             else
                 form.addLink((function() saveMsgConfig() end), {label = textMessage.message.menuLabelBackSave,font=FONT_BOLD})
+                if not msgSaved then
+                    msgSaved = {}
+                    for i, n in pairs(config.message) do msgSaved[i] = (n.active == true) end
+                end
                 for i, n in pairs(config.message) do
                     addRow(2)
                     addLabel({label = n.text, width = 220})
@@ -962,8 +981,9 @@ local function init(code)
     --print("wbSensorID: ", wbSensorID)
 
     if not wbSensorID then
-       system.messageBox("CTU-DFM: No ECU controller found")
-       print("wbSensorID is nil")
+       system.messageBox("CTU: no ECU sensor")
+       print("CTU-DFM: no CTU or Xicoy sensor in this model's sensor list:" ..
+	     " detect the sensors, then restart the app")
     end
     
     cfgSize = system.pLoad("cfgSize",2)
@@ -1010,49 +1030,11 @@ local function init(code)
 
     if turbineProps.turbineName then print("Turbine: " .. turbineProps.turbineName) end
     
-    system.registerForm(1, MENU_APPS, wAppname .. " config", initForm)
+    system.registerForm(1, MENU_APPS, wAppname .. " config", initForm, nil, nil, restoreMsgTicks)
     registerTelemetryForm(cfgSize)
     
 end
 
-
-local function closeCTU()
-   local fp
-   local ft={}
-   local mn
-   local pf
-
-   print("CTU-DFM-closeCTU:", neverConnected, lastValidFuel, lFuel)
-   
-   if neverConnected or (lFuel == 100) then
-      print("CTU-DFM closeCTU returning - no json written")
-      return
-   end
-   
-   if emFlag == 1 then pf = "" else pf = "/" end
-   
-   ft.lastFuel = lFuel
-   --print(system.getTime())
-
-   -- write time as hex so json converter does not make it a float
-   
-   ft.lastTime = string.format("0X%X", system.getTime())
-   --print(ft.lastTime, tonumber(ft.lastTime))
-   
-   mn = string.gsub(system.getProperty("Model"), " ", "_")
-
-   --print("filename: " .. string.format(pf .. "Apps/%s/%s", wBrand, "LF_" .. mn .. ".jsn"))
-
-   fp = io.open(string.format(pf .. "Apps/%s/%s", wBrand, "LF_" .. mn .. ".jsn"),"w")
-   if not fp then
-      print("CTU-DFM closeCTU: could not write the fuel file")
-      return
-   end
-   io.write(fp, json.encode(ft))
-   io.close(fp)
-   print("close CTU .. Fuel is " .. lFuel .. "%")
-   print("JSON: " .. json.encode(ft))
-end
 
 ------------------------------------------------------------------------
 -- Main Loop function is called in regular intervals
@@ -1119,7 +1101,8 @@ local function loop()
 	    lBatt = getBatt(wbSensorID)
 	    lRPM = getRPM(wbSensorID)
 	    lEGT = getEGT(wbSensorID)
-	    fuelAlarm(lFuel)
+	    -- no fuel data is not an empty tank: getFuel gives 0 then
+	    if fuelValid or lastValidFuel then fuelAlarm(lFuel) end
 	 end
       end
    else
@@ -1135,4 +1118,4 @@ end
 
 WBDashVersion = wVersion
 -- Application interface
-return {init = init, loop = loop, author = "DM", version = wVersion, name = wAppname, destroy=closeCTU}
+return {init = init, loop = loop, author = "DM", version = wVersion, name = wAppname}

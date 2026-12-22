@@ -1,0 +1,12 @@
+{
+    "turbineName": "JetcatP100",
+    "turbineIdleKRPM":44,
+    "turbineMaxKRPM":154,
+    "turbineMaxEGT":800,
+    "turbineThrustTable": [
+	-0.07650,
+	0.0,
+	0.0,
+	6.1763E-06
+    ]
+}
