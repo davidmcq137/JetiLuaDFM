@@ -290,7 +290,7 @@ else
    bad "DFM-Crow/DFM-Amix crow-amix-checks"; grep -v '^PASS' $WORK/crow | tail -30
 fi
 
-# DFM-SpdA on stubs (spda-checks.lua): a damaged or partial model file,
+# DFM-SpdA on stubs (spda-checks.lua): the model file no longer read,
 # speed converted by the sensor's own unit, the telemetry window, warning
 # hysteresis, proportional switches, the sensor menu entry found by ID,
 # label widths on the DS-24

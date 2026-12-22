@@ -13,7 +13,6 @@
 
     Version 1.7 - May 14, 2019
       Added "airspeed alive" announcement when above Vref/2 for first time
-      Added read of model jsn file to get airspeed cal without using menu
       Announces cal factor if not 100% to infom pilot (note Jeti MSPEED Velicity
       reading seems to require 90% cal factor .. it reads high compared to all
       other pitot systems)
@@ -26,7 +25,7 @@
 
        Speed converted by the sensor's own unit on each read; "ft/s";
        warnings re-arm only past a hysteresis band; switches read as
-       on above 0.5; model file read protected; sensor menu entry
+       on above 0.5; model file (pitotCal) no longer read; sensor menu entry
        found by ID; telemetry window shows "---" without a reading
 
     Note: For calibration purposes, pitot speed in mph is 45.504 * sqrt(P) where P
@@ -380,27 +379,6 @@ local function calAirspeed(w,h)
    lcd.drawText(5, 28, "Vs0 " .. Vs0Spd .. " " .. u, FONT_MINI)
 end
 
--- the calibration from Apps/DFM-<model>.jsn ("pitotCal"), if that file
--- exists and has one: it replaces the menu setting at each start
-
-local function readModelCal()
-   local fn = "Apps/DFM-"..string.gsub(system.getProperty("Model")..".jsn", " ", "_")
-   local fg = io.readall(fn)
-   if not fg then return end
-   local ok, props = pcall(json.decode, fg)
-   if not ok or type(props) ~= "table" then
-      system.messageBox("SpdA: bad model file", 3)
-      print("DFM-SpdA: cannot decode " .. fn .. ": " .. tostring(props))
-      return
-   end
-   local pc = props.pitotCal
-   if type(pc) == "number" and pc >= 1 and pc <= 200 then
-      airspeedCal = math.floor(pc + 0.5)
-   elseif pc ~= nil then
-      print("DFM-SpdA: pitotCal in " .. fn .. " is not 1..200, ignored")
-   end
-end
-
 local function init()
 
    spdSwitch   = system.pLoad("spdSwitch")
@@ -420,8 +398,6 @@ local function init()
    shortAnn = (shortAnn == "true") -- convert back to boolean here
    if VrefSpd < 1 then VrefSpd = 1 end -- 0 was allowed before 2.3
    if not unitsList[unitsIdx] then unitsIdx = 1 end
-
-   readModelCal()
 
    system.registerForm(1, MENU_APPS, "Speed Announcer", initForm)
 

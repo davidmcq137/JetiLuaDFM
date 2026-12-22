@@ -3,9 +3,9 @@
    system/form/lcd/io.
 
    Each case loads DFM-SpdA.lua fresh with its own pSave values, sensor,
-   model file text and switch values, runs init and then loop at 20 ms
+   and switch values, runs init and then loop at 20 ms
    steps through a speed profile, and checks what DFM-SpdA announced
-   (playFile, playNumber), when it vibrated, and what its telemetry
+   (playFile, playNumber), whether it read a file, when it vibrated, and what its telemetry
    window drew.
 
    Run from the emulator folder (the one holding Apps/), as run-tests.sh
@@ -30,8 +30,9 @@ end
 local SENSOR_ID = 4242
 
 -- One run. cfg: saved (pSave values), unit (sensor unit), valid,
--- modelText, sw/cont (switch values), profile = {{ms, speed}, ...}
--- (speed in the sensor's unit), sensors (list for getSensors)
+-- sw/cont (switch values), profile = {{ms, speed}, ...}
+-- (speed in the sensor's unit), sensors (list for getSensors), modelText
+-- (what io.readall would return, to show the file isn't read)
 local function run(cfg)
    local log, draws = {}, {}
    local now = cfg.t0 or -5000 -- the clock can start negative
@@ -118,20 +119,15 @@ local function first(log, prefix)
    for _, l in ipairs(log) do if l:sub(1, #prefix) == prefix then return l end end
 end
 
--- 1 model file: missing, not JSON, without pitotCal, with pitotCal
-for _, c in ipairs{{"no model file", nil}, {"a model file that isn't JSON", "BAD"},
-		   {"a model file without pitotCal", '{throttleChannel = "P4"}'}} do
-   local r = run{modelText = c[2], profile = {{2000, 30}}}
-   check("init and loop with " .. c[1], not r.initError and not r.loopError,
-	 tostring(r.initError or r.loopError))
-end
-local r = run{modelText = "BAD"}
-check("bad model file: short message", has(r.log, "msg SpdA: bad model file"), dump(r.log))
-check("model file name has _ for spaces", has(r.log, "read Apps/DFM-My_Model.jsn"), dump(r.log))
-r = run{modelText = "{pitotCal = 89.99999}"}
-check("pitotCal from the model file announced", has(r.log, "num 90 %"), dump(r.log))
-r = run{modelText = '{pitotCal = "x"}'}
-check("pitotCal not a number: ignored", not first(r.log, "num 100 %") and not first(r.log, "file airspeed_cal"), dump(r.log))
+-- 1 the model file DFM-<model>.jsn is no longer read (2.3): the menu's
+-- calibration is the only one, whatever the file says
+local r = run{modelText = "{pitotCal = 50}", profile = {{2000, 30}}}
+check("init and loop with a model file present", not r.initError and not r.loopError,
+      tostring(r.initError or r.loopError))
+check("model file not read", not first(r.log, "read "), dump(r.log))
+check("no calibration announced from the file", not first(r.log, "file airspeed_cal"), dump(r.log))
+r = run{saved = {airspeedCal = 90}}
+check("menu calibration announced at start", has(r.log, "num 90 %"), dump(r.log))
 
 -- 2 units: by the sensor's own unit, into mph (unitsIdx 1)
 r = run{unit = "m/s", profile = {{3000, 44.704}}} -- 100 mph

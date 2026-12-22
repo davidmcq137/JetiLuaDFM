@@ -18,14 +18,6 @@ Your settings are kept.
   units chosen in the menu.
 - **"ft/s" units.** The menu offered "ft./s", which isn't a JETI voice
   unit, so the unit wasn't spoken. It is now "ft/s".
-- **Model file could stop the app.** At start the app reads the
-  calibration ("pitotCal") from Apps/DFM-<model>.jsn if that file exists.
-  A file without pitotCal (for example one written for DFM-Smoke) left
-  the calibration empty and the app failed on every loop; a damaged file
-  stopped it at start. Now a damaged file gives the message "SpdA: bad
-  model file" and is ignored, and a pitotCal that isn't a number from 1
-  to 200 is ignored. When the file has a valid pitotCal it still replaces
-  the menu setting at each start, as before.
 - **Repeated warnings.** The overspeed and stall warnings re-armed as
   soon as the speed was back across the threshold, so a speed hovering
   at the threshold repeated the warning and the stick vibration. They
@@ -51,6 +43,13 @@ Your settings are kept.
 
 ## Changed
 
+- **The model file is no longer read.** Before 2.3 the app read the
+  calibration ("pitotCal") from Apps/DFM-<model>.jsn at each start, when
+  that file existed, and it replaced the menu setting. A file without
+  pitotCal (for example one written for DFM-Smoke) made the app fail on
+  every loop, and a damaged file stopped it at start. The calibration
+  now comes only from the menu ("Airspeed calibration (%)"). If you used
+  a pitotCal in that file, enter the same value in the menu.
 - Shorter menu labels; "Airspeed Calibration Multiplier (%)" didn't fit
   on a DS-24.
 - The hidden debug setting (speed change scale 99 on, 98 off) is
