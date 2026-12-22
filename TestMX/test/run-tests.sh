@@ -290,6 +290,17 @@ else
    bad "DFM-Crow/DFM-Amix crow-amix-checks"; grep -v '^PASS' $WORK/crow | tail -30
 fi
 
+# DFM-SpdA on stubs (spda-checks.lua): a damaged or partial model file,
+# speed converted by the sensor's own unit, the telemetry window, warning
+# hysteresis, proportional switches, the sensor menu entry found by ID,
+# label widths on the DS-24
+if ! has DFM-SpdA; then skip "DFM-SpdA spda-checks"
+elif "$LUA" $T/spda-checks.lua > $WORK/spda 2>&1; then
+   ok "DFM-SpdA spda-checks: $(tail -1 $WORK/spda)"
+else
+   bad "DFM-SpdA spda-checks"; grep -v '^PASS' $WORK/spda | tail -30
+fi
+
 # DFM-Rscu and DFM-Path on their own SensorE configs (Apps/<App>/SensorE).
 # Emulator profile only: in the emulator Rscu picks its GPS sensors by label
 # (Latitude, Longitude ...), so the scripts need no saved settings

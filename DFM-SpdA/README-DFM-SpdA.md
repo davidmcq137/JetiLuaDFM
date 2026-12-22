@@ -41,17 +41,22 @@ stall speed in fullscale flying .. experience shows that 1.5 works
 better for our planes) ... once the plane drops below Vref, it will
 announce the speed with no units (e.g. no "mph or km/hr") every two
 seconds to help with landing.  The program won't provide any
-announcements (unless in continuous mode) until it goes about the
-stall speed for the first time. So it won't annoy you on startup and
-taxi. You can over-ride this with the continuous announce switch of
+announcements (unless in continuous mode) while the speed is below
+half of Vref, and the stall warning only arms once the speed has been
+above Vref. So it won't annoy you on startup and taxi. You can over-ride this with the continuous announce switch of
 course ... e.g. if you want speed callouts on takeoff.
 
-You can configure for mph or km/hr (or any of the other supported Jeti
-units .. e.g. some fullscale pilots prefer knots) and also remove the
-units from announcement if you like. I left Tero's language support
-scaffolding in place but have no translations available at this
-time. If anyone wants to offer translations, I am happy to include
-them.
+You can configure for mph, km/h, kt., m/s or ft/s (e.g. some
+fullscale pilots prefer knots) and also remove the units from
+announcement if you like. The app converts by the unit the sensor
+reports (m/s for JETI sensors; some third-party sensors can be set to
+km/h, mph, kt. or ft/s). A sensor reporting any other unit is taken as
+already in the units you chose.
+
+The enable and continuous switches count as on above half travel, so
+a proportional control works too. The overspeed and stall warnings
+sound once each time the threshold is crossed, and arm again only
+after the speed has moved 5% (at least 2) back past it.
 
 I have defaulted to no decimal places on the speed, it announces the
 closest integer to the speed. I did not think it was useful to do
@@ -59,11 +64,8 @@ further rounding (e.g. 2 mph or 5 mph granularity). At least it does
 not announce with two decimal places like the Jeti default system
 does!
 
-To install the program in your system, create DFM-SpdA directory in
-the /Apps folder of your transmitter.  Copy all the files from the
-dropbox folder DFM-SpdA into the DFM-SpdA folder on your transmitter
-..  except for DFM-SpdA.lua .. put that file directly into the /Apps
-folder of the transmitter.
+Install it with the JETI App Manager from the DFM app list on
+jetiluadfm.app.
 
 Then, when you open the DS-24s User Applications menu, and do "+" you
 will see DFM-SpdA on the menu ..  select it .. then press the 3D
