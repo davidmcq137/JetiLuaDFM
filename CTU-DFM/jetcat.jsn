@@ -2,32 +2,32 @@
   "message": {
     "0": {
       "active": true,
-      "speech": "off.wav",
-      "de": "off-DE.wav",
+      "speech": "OFF.wav",
+      "de": "OFF-DE.wav",
       "text": "Off"
     },
     "1": {
       "active": true,
-      "speech": "standby.wav",
-      "de": "standby-DE.wav",
+      "speech": "STANDBY.wav",
+      "de": "STANDBY-DE.wav",
       "text": "StandBy"
     },
     "2": {
       "active": true,
-      "speech": "ignite.wav",
-      "de": "ignite-DE.wav",
+      "speech": "Ignite.wav",
+      "de": "Ignite-DE.wav",
       "text": "Ignite"
     },
     "3": {
       "active": true,
-      "speech": "accelerate.wav",
-      "de": "accelerate-DE.wav",
+      "speech": "Accelerate.wav",
+      "de": "Accelerate-DE.wav",
       "text": "Acceleration"
     },
     "4": {
       "active": true,
-      "speech": "stabilize.wav",
-      "de": "stabilize-DE.wav",
+      "speech": "Stabilize.wav",
+      "de": "Stabilize-DE.wav",
       "text": "Stabilization"
     },
     "5": {
@@ -38,20 +38,20 @@
     },
     "6": {
       "active": true,
-      "speech": "LearnLo.wav",
-      "de": "LearnLo-DE.wav",
+      "speech": "LearnLO.wav",
+      "de": "LearnLO-DE.wav",
       "text": "Learn Lo"
     },
     "8": {
       "active": true,
-      "speech": "slowdown.wav",
-      "de": "slowdown-DE.wav",
+      "speech": "SlowDown.wav",
+      "de": "SlowDown-DE.wav",
       "text": "Slow Down"
     },
     "10": {
       "active": true,
-      "speech": "auto-off.wav",
-      "de": "auto-off-DE.wav",
+      "speech": "Auto-Off.wav",
+      "de": "Auto-Off-DE.wav",
       "text": "Auto Off"
     },
     "11": {
@@ -62,92 +62,92 @@
     },
     "12": {
       "active": true,
-      "speech": "Accelrdly.wav",
-      "de": "Accelrdly-DE.wav",
+      "speech": "AccelrDly.wav",
+      "de": "AccelrDly-DE.wav",
       "text": "Accel Delay"
     },
     "13": {
       "active": true,
-      "speech": "speedctrl.wav",
-      "de": "speedctrl-DE.wav",
+      "speech": "SpeedCtrl.wav",
+      "de": "SpeedCtrl-DE.wav",
       "text": "Speed Reg"
     },
     "14": {
       "active": true,
-      "speech": "speedctrl.wav",
-      "de": "speedctrl-DE.wav",
+      "speech": "SpeedCtrl.wav",
+      "de": "SpeedCtrl-DE.wav",
       "text": "TS-Reg"
     },
     "15": {
       "active": true,
-      "speech": "preheat1.wav",
-      "de": "preheat1-DE.wav",
+      "speech": "PreHeat1.wav",
+      "de": "PreHeat1-DE.wav",
       "text": "Pre Heat 1"
     },
     "16": {
       "active": true,
-      "speech": "preheat2.wav",
-      "de": "preheat2-DE.wav",
+      "speech": "PreHeat2.wav",
+      "de": "PreHeat2-DE.wav",
       "text": "Pre Heat 2"
     },
     "17": {
       "active": true,
-      "speech": "mainfstrt.wav",
-      "de": "mainfstrt-DE.wav",
+      "speech": "MainFStrt.wav",
+      "de": "MainFStrt-DE.wav",
       "text": "MainFStr"
     },
     "19": {
       "active": true,
-      "speech": "keros.full.wav",
-      "de": "keros.full-DE.wav",
+      "speech": "Keros.Full.wav",
+      "de": "Keros.Full-DE.wav",
       "text": "Kero Full"
     },
     "33": {
       "active": true,
-      "speech": "rc-off.wav",
-      "de": "rc-off-DE.wav",
+      "speech": "RC-Off.wav",
+      "de": "RC-Off-DE.wav",
       "text": "RC Off"
     },
     "34": {
       "active": true,
-      "speech": "overtemp.wav",
-      "de": "overtemp-DE.wav",
+      "speech": "OverTemp.wav",
+      "de": "OverTemp-DE.wav",
       "text": "Overtemperature"
     },
     "35": {
       "active": true,
-      "speech": "igntimout.wav",
-      "de": "igntimout-DE.wav",
+      "speech": "IgnTimOut.wav",
+      "de": "IgnTimOut-DE.wav",
       "text": "Ignition timeout"
     },
     "36": {
       "active": true,
-      "speech": "acctimout.wav",
-      "de": "acctimout-DE.wav",
+      "speech": "AccTimOut.wav",
+      "de": "AccTimOut-DE.wav",
       "text": "Accel timeout"
     },
     "37": {
       "active": true,
-      "speech": "acc.slow.wav",
-      "de": "acc-slow-DE.wav",
+      "speech": "AccSlow.wav",
+      "de": "AccSlow-DE.wav",
       "text": "Accel too slow"
     },
     "38": {
       "active": true,
-      "speech": "over-rpm.wav",
-      "de": "over-rpm-DE.wav",
+      "speech": "Over-Rpm.wav",
+      "de": "Over-Rpm-DE.wav",
       "text": "Over RPM"
     },
     "39": {
       "active": true,
-      "speech": "rpm_to_low.wav",
-      "de": "rpm_to_low-DE.wav",
+      "speech": "RPM_to_LOW.wav",
+      "de": "RPM_to_LOW-DE.wav",
       "text": "RPM too low"
     },
     "40": {
 	"active": true,
-	"speech": "battrylow.wav",
-	"de": "battrylow-DE.wav",
+	"speech": "BattryLow.wav",
+	"de": "BattryLow-DE.wav",
 	"text": "Battery low",
 	"rep":3,
 	"rep_int":3,
@@ -155,8 +155,8 @@
     },
     "41": {
       "active": true,
-      "speech": "auto-off.wav",
-      "de": "auto-off-DE.wav",
+      "speech": "Auto-Off.wav",
+      "de": "Auto-Off-DE.wav",
       "text": "Auto-Off"
     },
     "42": {
@@ -179,50 +179,50 @@
     },
     "45": {
       "active": true,
-      "speech": "watchdog.wav",
-      "de": "watchdog-DE.wav",
+      "speech": "WatchDog.wav",
+      "de": "WatchDog-DE.wav",
       "text": "Watchdog"
     },
     "46": {
       "active": true,
-      "speech": "failsafe_detected.wav",
-      "de": "failsafe_detected-DE.wav",
+      "speech": "Failsafe_Detected.wav",
+      "de": "Failsafe_Detected-DE.wav",
       "text": "Failsafe"
     },
     "47": {
       "active": true,
-      "speech": "gsu_offline.wav",
-      "de": "gsu_offline-DE.wav",
+      "speech": "GSU_OFFLINE.wav",
+      "de": "GSU_OFFLINE-DE.wav",
       "text": "GSU off"
     },
     "48": {
       "active": true,
-      "speech": "powerfail.wav",
-      "de": "powerfail.wav-DE.wav",
+      "speech": "PowerFail.wav",
+      "de": "PowerFail-DE.wav",
       "text": "Power failure"
     },
     "49": {
       "active": true,
-      "speech": "egt_sensor_failed.wav",
-      "de": "egt_sensor_failed-DE.wav",
+      "speech": "EGT_Sensor_Failed.wav",
+      "de": "EGT_Sensor_Failed-DE.wav",
       "text": "EGT sensor fail"
     },
     "50": {
       "active": true,
-      "speech": "fuelfail.wav",
-      "de": "fuelfail-DE.wav",
+      "speech": "FuelFail.wav",
+      "de": "FuelFail-DE.wav",
       "text": "Fuel failure"
     },
     "51": {
       "active": true,
       "speech": "propfail.wav",
-      "de": "propfail.wav-DE.wav",
+      "de": "propfail-DE.wav",
       "text": "Prop fail"
     },
     "52": {
       "active": true,
       "speech": "secfail.wav",
-      "de": "secfail.wav-DE.wav",
+      "de": "secfail-DE.wav",
       "text": "2nd engine fail"
     },
     "53": {
@@ -233,32 +233,32 @@
     },
     "54": {
       "active": true,
-      "speech": "seccom.wav",
-      "de": "seccom-DE.wav",
+      "speech": "seccomm.wav",
+      "de": "seccomm-DE.wav",
       "text": "2nd engine comm"
     },
     "55": {
       "active": true,
-      "speech": "no-oil.wav",
-      "de": "no-oil-DE.wav",
+      "speech": "No-OIL.wav",
+      "de": "No-OIL-DE.wav",
       "text": "No oil"
     },
     "56": {
       "active": true,
-      "speech": "overcurr.wav",
-      "de": "overcurr-DE.wav",
+      "speech": "OverCurr.wav",
+      "de": "OverCurr-DE.wav",
       "text": "Overcurrent"
     },
     "57": {
       "active": true,
-      "speech": "no pump!.wav",
-      "de": "no pump!-DE.wav",
+      "speech": "No_Pump!.wav",
+      "de": "No_Pump!-DE.wav",
       "text": "No pump"
     },
     "58": {
       "active": true,
-      "speech": "wrongpump.wav",
-      "de": "wrongpump-DE.wav",
+      "speech": "WrongPump.wav",
+      "de": "WrongPump-DE.wav",
       "text": "Wrong pump"
     },
     "59": {
@@ -275,20 +275,20 @@
     },
     "61": {
       "active": true,
-      "speech": "low-rpm.wav",
-      "de": "low-rpm-DE.wav",
+      "speech": "Low-Rpm.wav",
+      "de": "Low-Rpm-DE.wav",
       "text": "Low RPM"
     },
     "62": {
       "active": true,
-      "speech": "low-rpm.wav",
-      "de": "low-rpm-DE.wav",
+      "speech": "Low-Rpm.wav",
+      "de": "Low-Rpm-DE.wav",
       "text": "Low RPM"
     },
     "63": {
       "active": true,
-      "speech": "clutchfail.wav",
-      "de": "clutchfail-DE.wav",
+      "speech": "ClutchFail.wav",
+      "de": "ClutchFail-DE.wav",
       "text": "Clutch fail"
     },
     "64": {
@@ -299,8 +299,8 @@
     },
     "65": {
       "active": true,
-      "speech": "failure.wav",
-      "de": "failure-DE.wav",
+      "speech": "Failure.wav",
+      "de": "Failure-DE.wav",
       "text": "Failure"
     },
     "255": {

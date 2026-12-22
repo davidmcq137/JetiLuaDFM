@@ -10,8 +10,8 @@
 		},
 		"1": {
 			"text": "Stop",
-			"speech": "Turbineoff.wav",
-			"de": "Turbineoff-DE.wav"
+			"speech": "turbineoff.wav",
+			"de": "turbineoff-DE.wav"
 		},
 		"2": {
 			"text": "Run",
@@ -20,8 +20,8 @@
 		},
 		"3": {
 			"text": "Rel",
-			"speech": "release.wav",
-			"de": "release-DE.wav"
+			"speech": "Release.wav",
+			"de": "Release-DE.wav"
 		},
 		"4": {
 			"text": "Glow",
@@ -55,13 +55,13 @@
 		},
 		"10": {
 			"text": "Off",
-			"speech": "off.wav",
-			"de": "off-DE.wav"
+			"speech": "OFF.wav",
+			"de": "OFF-DE.wav"
 		},
 		"11": {
 			"text": "Cool",
-			"speech": "cool_down.wav",
-			"de": "cool_down-DE.wav"
+			"speech": "Cool_Down.wav",
+			"de": "Cool_Down-DE.wav"
 		},
 		"255": {
 			"text": "ECU Offline",

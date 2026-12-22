@@ -1,6 +1,6 @@
 -- CTU-Dashboard.lua
 
-local wVersion="4.2"
+local wVersion="4.3"
 local wAppname="CTU-DFM"
 
 -- Locals for the application
@@ -96,9 +96,15 @@ local function loadLang()
     local content,e
 
     local file = io.readall(string.format("Apps/%s/text/%s.jsn", wBrand, cfgLang)) 
-    if (file) then
-        textMessage = json.decode(file)
+    local ok, decoded
+    if file then ok, decoded = pcall(json.decode, file) end
+    if not (ok and type(decoded) == "table" and decoded.message) then
+       print("CTU-DFM: no text for language " .. tostring(cfgLang) .. ", using en")
+       cfgLang = "en"
+       file = io.readall(string.format("Apps/%s/text/en.jsn", wBrand))
+       decoded = json.decode(file)
     end
+    textMessage = decoded
     for e = 1,4,1 do
         vibrationOptions[e]=textMessage.message.vibrationOptions[tostring(e)]
     end
@@ -115,10 +121,13 @@ local function loadLang()
             
         else
             local f = io.readall(string.format("Apps/%s/text/%s", wBrand, name)) 
+            local ok
+            content = nil
             if (f) then
-                content = json.decode(f)
+                ok, content = pcall(json.decode, f)
+                if not ok or type(content) ~= "table" then content = nil end
             end
-            if(content.lang~=nil) then
+            if(content and content.lang~=nil) then
                 table.insert(langList,content.lang)
                 table.insert(langCode,content.code)
                 if(cfgLang==content.code) then cfgLangIdx=#langCode end
@@ -196,18 +205,6 @@ end
 local function DrawFuelGauge(percentage,size)
 
     local ox, oy, textPct
-    local value, upValue, downValue
-    
-    value = percentage / 20
-
-    upValue = math.ceil(value)
-    downValue = math.floor(value)
-
-    if math.abs(value - upValue) > math.abs(value - downValue) then
-        value = downValue
-    else
-        value = upValue
-    end
 
     if(size==1) then
         ox=75
@@ -240,7 +237,7 @@ local function DrawFuelGauge(percentage,size)
 	lcd.setColor(0,0,0)
 	
 	if percentage > fuelThreshold or system.getTime() % 2 == 0 then
-	   lcd.drawFilledRectangle(ox + 46, oy-1, math.max(2, 110*percentage/100), 25)
+	   lcd.drawFilledRectangle(ox + 46, oy-1, math.max(2, 108*percentage/100), 25)
 	end
 
 	if percentage < 50 then
@@ -350,7 +347,7 @@ local function DrawEgtGauge(iEGT, size)
         lcd.drawText(ox + 65 - lcd.getTextWidth(FONT_MAXI, textEGT) / 2, oy + 40, textEGT, FONT_MAXI)
     end
 
-    theta = math.pi - math.rad(135 - 2*135*jEGT / maxEGT)
+    theta = math.pi - math.rad(135 - 2*135*math.min(jEGT, maxEGT * 1.05) / maxEGT)
 
     if gauge_c[0] ~= nil then
        if size == 1 then
@@ -453,7 +450,7 @@ local function DrawVoltages(u_pump, u_ecu, u_rpm, size)
     --print (u_thr, u_rpm)
 
     if u_thr ~= 0.0 then
-       textThr = string.format("%.1f", u_thr)
+       local textThr = string.format("%.1f", u_thr)
        lcd.drawText(ox + (W - lcd.getTextWidth(FONT_BOLD, textThr)) / 2, oy + 30, textThr, FONT_BOLD)
     else
        lcd.drawText(ox + (W - lcd.getTextWidth(FONT_BOLD, '---')) / 2, oy + 30, '---', FONT_BOLD)	  
@@ -531,7 +528,7 @@ local function getStatusText(statusSensorID)
     local sensor = system.getSensorByID(statusSensorID, tonumber(wbStatusParam))
 
     if (sensor and sensor.valid) then
-        value = string.format("%s", math.floor(sensor.value))
+        value = math.floor(sensor.value)
 	if wbStatusParam ~= 7 then -- CTU  .. status param is 9
 	   wbECUTypePrev = value >> 8
 	   --print("value", value)
@@ -540,7 +537,6 @@ local function getStatusText(statusSensorID)
 	   --print("ECU status:", ecuStatus)
 	else --Xicoy Telemetry module
 	   wbECUTypePrev = xicoyTelemECUType
-	   ecuStatus = value
 	   ecuStatus = value & 0xFF
 	   --print("ecuStatus:", ecuStatus)
 	end
@@ -747,11 +743,13 @@ local function setTurbineProps(tName)
 
    --print("in set, tName:", tName)
    
+   turbineProps = {}
+   maxEGT = 800
+   maxRPM = 120
+   turbineNameIdx = 1
+
    if tName == "..." then
-      maxEGT = 800
-      maxRPM = 120
       turbineName = "Unknown"
-      turbineNameIdx = 1
       return
    end
    
@@ -759,12 +757,18 @@ local function setTurbineProps(tName)
    jsonFile = pf .. "Apps/"..wBrand .. "/turbines/" ..tName .. ".jsn"
    print("jsonFile:", jsonFile)
    fg = io.readall(jsonFile)
-   if fg then turbineProps = json.decode(fg) end
-   if turbineProps then
+   local ok, props
+   if fg then ok, props = pcall(json.decode, fg) end
+   if ok and type(props) == "table" and type(props.turbineMaxEGT) == "number"
+      and type(props.turbineMaxKRPM) == "number" and props.turbineMaxEGT > 0
+      and props.turbineMaxKRPM > 0 then
+      turbineProps = props
       maxEGT = turbineProps.turbineMaxEGT
       maxRPM = turbineProps.turbineMaxKRPM
       print("maxRPM set to", maxRPM)
       print("maxEGT set to", maxEGT)      
+   else
+      print("CTU-DFM: turbine file missing or bad, defaults used: " .. jsonFile)
    end
 
    for i,name in ipairs(turbineNames) do
@@ -776,18 +780,6 @@ local function setTurbineProps(tName)
 end
 
 -- Actions when settings changed
-local function maxRPMChanged(value)
-    local pSave = system.pSave
-    pSave("maxRPM", value)
-    maxRPM=value
-end
-
-local function maxEGTChanged(value)
-    local pSave = system.pSave
-    pSave("maxEGT", value)
-    maxEGT=value
-end
-
 local function sizeChanged(value)
     system.unregisterTelemetry(1)
     registerTelemetryForm(value)
@@ -809,7 +801,7 @@ end
 
 local function fuelThresholdChanged(value)
     system.pSave("cfgFuelThreshold",value)
-    fuelWarnEnabled=value
+    fuelThreshold=value
 end
 
 local function fuelVoiceChanged(value)
@@ -846,8 +838,12 @@ local function saveMsgConfig()
     local configEncoded
     configEncoded=json.encode(config)
     local f = io.open(string.format("Apps/%s/%s", wBrand, catalog.ecu[tostring(wbECUType)].file),"w")
-    io.write(f,configEncoded)
-    io.close(f)
+    if f then
+       io.write(f,configEncoded)
+       io.close(f)
+    else
+       print("CTU-DFM: could not save the message settings")
+    end
     form.reinit(1)
 end
 
@@ -871,14 +867,6 @@ local function initForm(subForm)
             addLabel({label = textMessage.message.menuLabelColour,width =220})
             addSelectbox(schemeOptions,cfgScheme,true,schemeChanged)
 
-            --addRow(2)
-            --addLabel({label = textMessage.message.menuLabelMaxRPM, width = 220})
-            --addIntbox(maxRPM, 1, 300, 1, 0, 1, maxRPMChanged)
-
-            --addRow(2)
-            --addLabel({label = textMessage.message.menuLabelMaxEGT, width = 220})
-            --addIntbox(maxEGT, 10, 1000, 0, 0, 10, maxEGTChanged)
-
 	    addRow(2)
             addLabel({label = textMessage.message.menuLabelTurbineName,width = 160})	    
 	    form.addSelectbox(turbineNames, turbineNameIdx, true, turbineNameChanged)
@@ -895,8 +883,6 @@ local function initForm(subForm)
         end
 
         if(subForm==2) then
-
-            form.setButton(5,"Cancel",ENABLED)
 
             addRow(1)
             addLabel({label=textMessage.message.menuInfoForm2,enabled=false,font=FONT_MINI})
@@ -980,8 +966,6 @@ local function init(code)
        print("wbSensorID is nil")
     end
     
-    maxRPM = system.pLoad("maxRPM", 225)
-    maxEGT = system.pLoad("maxEGT", 800)
     cfgSize = system.pLoad("cfgSize",2)
     cfgScheme = system.pLoad("cfgScheme",2)
     fuelThreshold = system.pLoad("cfgFuelThreshold",20)
@@ -1060,7 +1044,11 @@ local function closeCTU()
    --print("filename: " .. string.format(pf .. "Apps/%s/%s", wBrand, "LF_" .. mn .. ".jsn"))
 
    fp = io.open(string.format(pf .. "Apps/%s/%s", wBrand, "LF_" .. mn .. ".jsn"),"w")
-   if fp then io.write(fp, json.encode(ft)) end
+   if not fp then
+      print("CTU-DFM closeCTU: could not write the fuel file")
+      return
+   end
+   io.write(fp, json.encode(ft))
    io.close(fp)
    print("close CTU .. Fuel is " .. lFuel .. "%")
    print("JSON: " .. json.encode(ft))
