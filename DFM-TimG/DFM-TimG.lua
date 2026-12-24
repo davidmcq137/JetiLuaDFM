@@ -83,7 +83,7 @@ local shared = {elapsed = 0, remaining = 0}
 
 -- major.minor.MMDD plus a letter for each build pushed that day (as Maps,
 -- Rscu, InsP); the menu shows it in full ("DFM - v.1.1.1122a")
-local TimAnnVersion = "1.1.1220b"
+local TimAnnVersion = "1.1.1223a"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -662,4 +662,8 @@ local function init()
 end
 --------------------------------------------------------------------------------
 
-return {init=init, loop=loop, author="DFM", version=TimAnnVersion, name="Time Announcer"}
+-- The TX Applications list shows about 6 characters of version, so it
+-- gets the date and letter ("1223a"); release is the full version, which
+-- build/script.lua uses for App.json, the zip name and the app store
+return {init=init, loop=loop, author="DFM", version=TimAnnVersion:sub(-5),
+        release=TimAnnVersion, name="Time Announcer"}

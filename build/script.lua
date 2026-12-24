@@ -137,8 +137,11 @@ local function build_app(app)
       end
    end
 
-   -- Run the chunk to get the returned table 
+   -- Run the chunk to get the returned table. An app whose version is
+   -- shortened for the TX Applications list (about 6 characters show)
+   -- gives its full version as release, and the build uses that
    local info = app_chunk()
+   info.version = info.release or info.version
 
    -- Add the version and release date to App.json "in place"
    local json_filename = string.format('%s/App.json', app)
