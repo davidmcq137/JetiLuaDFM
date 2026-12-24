@@ -8,7 +8,7 @@
 --local trans11
 -- major.minor.MMDDx: a new letter for each pushed build, as Maps, InsP,
 -- Rscu, Path and TimG do; the full version shows in the setup menu
-local DialVersion = "1.14.1122b"
+local DialVersion = "1.14.1223a"
 
 -- a message box shows one line of about 26 characters on a DS-24: keep
 -- them short, start with the app's name, and print the details
@@ -1233,4 +1233,7 @@ local function init()
 end
 --------------------------------------------------------------------------------
 
-return {init=init, loop=loop, author="DFM", version=DialVersion, name="Dial Display", destroy=writeTele}
+-- The TX Applications list shows about 6 characters of version, so it
+-- gets the date and letter; release is the full version, which
+-- build/script.lua uses for App.json, the zip name and the app store
+return {init=init, loop=loop, author="DFM", version=DialVersion:sub(-5), release=DialVersion, name="Dial Display", destroy=writeTele}

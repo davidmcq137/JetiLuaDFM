@@ -67,7 +67,7 @@ appInfo.Maps = appInfo.Name
 appInfo.menuTitle = appInfo.Name
 appInfo.Dir  = "Apps/" .. appInfo.Name .. "/"
 -- bump the suffix (month, day, letter) for each build sent to a tester
-appInfo.version = "10.0.1221d"
+appInfo.version = "10.0.1223a"
 -- The DS-24 II firmware swaps red and blue when a renderer draws into an
 -- image (see ribbon.prepare); JETI will fix it in a later release. Swap them
 -- back on a real TX (no debug library; the emulator has one and draws right)
@@ -5863,6 +5863,10 @@ local function init()
    
 end
 
-return {init=init, loop=prof.wrap("loop", loop), author="DFM", version=appInfo.version, name=appInfo.Name, destroy=destroy}
+-- The TX Applications list shows about 6 characters of version, so it
+-- gets the date and letter; release is the full version, which
+-- build/script.lua uses for App.json, the zip name and the app store
+return {init=init, loop=prof.wrap("loop", loop), author="DFM", version=appInfo.version:sub(-5),
+        release=appInfo.version, name=appInfo.Name, destroy=destroy}
 
 

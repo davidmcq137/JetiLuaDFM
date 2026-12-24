@@ -17,7 +17,7 @@
 local appName = "DFM-Path"
 -- major.minor.MMDD plus a letter for each build pushed that day (as Maps,
 -- Rscu, InsP). The TX's app list shows 7 characters; the menu title all
-local appVersion = "0.2.1122a"
+local appVersion = "0.2.1223a"
 
 -- message boxes: the app's short name first, since several apps may be
 -- running; one centred line, clipped at both ends when too long, so keep
@@ -1217,4 +1217,7 @@ local function init()
 
 end
    
-return {init=init, loop=loop, author="DFM", destroy=destroy, version=appVersion, name=appName}
+-- The TX Applications list shows about 6 characters of version, so it
+-- gets the date and letter; release is the full version, which
+-- build/script.lua uses for App.json, the zip name and the app store
+return {init=init, loop=loop, author="DFM", destroy=destroy, version=appVersion:sub(-5), release=appVersion, name=appName}

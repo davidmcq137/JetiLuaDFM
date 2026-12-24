@@ -1,6 +1,6 @@
 # Release Notes for Version 0.95 of DFM-InsP
 
-Version 0.95 (build 0.95.1221b) follows 0.89, the last version on the
+Version 0.95 (build 0.95.1223a) follows 0.89, the last version on the
 website. Its main change is support for the full screen of the DC/DS-24 II.
 Pilots with older transmitters get the bug fixes and the other new features
 too.

@@ -67,7 +67,7 @@
 -- major.minor.MMDD plus a letter for each build that day, as DFM-Maps does.
 -- The TX's app list shows only the first 7 characters ("0.95.11"), so the
 -- Settings title shows all of it
-local InsPVersion = "0.95.1221b"
+local InsPVersion = "0.95.1223a"
 
 local LE
 
@@ -5768,5 +5768,8 @@ end
 
 local extaddr = {addret=addret, panelChanged=panelChanged, newpanel=newpanel}
 
-return {init=init, loop=prof.wrap("loop", loop), author="DFM", version=InsPVersion, name="DFM-InsP",
+-- The TX Applications list shows about 6 characters of version, so it
+-- gets the date and letter; release is the full version, which
+-- build/script.lua uses for App.json, the zip name and the app store
+return {init=init, loop=prof.wrap("loop", loop), author="DFM", version=InsPVersion:sub(-5), release=InsPVersion, name="DFM-InsP",
 	destroy=destroy, extaddr=extaddr}

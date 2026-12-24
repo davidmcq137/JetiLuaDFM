@@ -29,7 +29,7 @@
 
 --local trans11
 -- major.minor.MMDDx: a new letter for each pushed build
-local BattVersion = "2.6.1122b"
+local BattVersion = "2.6.1223a"
 
 local subForm = 0
 local emFlag
@@ -897,4 +897,7 @@ local function init()
 end
 --------------------------------------------------------------------------------
 
-return {init=init, loop=loop, author="DFM", version=BattVersion, name="DFM-Batt", destroy=destroy}
+-- The TX Applications list shows about 6 characters of version, so it
+-- gets the date and letter; release is the full version, which
+-- build/script.lua uses for App.json, the zip name and the app store
+return {init=init, loop=loop, author="DFM", version=BattVersion:sub(-5), release=BattVersion, name="DFM-Batt", destroy=destroy}

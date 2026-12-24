@@ -1,6 +1,6 @@
 # Release Notes for Version 10.0 of DFM-Maps
 
-Version 10.0 (build 10.0.1221d) follows 8.14, the last version on the
+Version 10.0 (build 10.0.1223a) follows 8.14, the last version on the
 website. Its main change is support for the full screen of the DC/DS-24 II.
 Pilots with older transmitters get the bug fixes and most of the new
 features too.
