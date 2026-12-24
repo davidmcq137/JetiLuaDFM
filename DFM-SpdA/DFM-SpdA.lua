@@ -28,6 +28,11 @@
        on above 0.5; model file (pitotCal) no longer read; sensor menu entry
        found by ID; telemetry window shows "---" without a reading
 
+    Version 2.4 - Dec 23, 2026
+
+       Sensor menu as in the newer apps: "Device-> Label", the
+       device's own entry (which has no value) no longer offered
+
     Note: For calibration purposes, pitot speed in mph is 45.504 * sqrt(P) where P
     is measured in inches of water
 
@@ -82,13 +87,21 @@ local DEBUG = false
 -- the list by its ID and param (its position changes when sensors are
 -- added or removed)
 
+-- Each device's own entry (param 0) has no value: it is not offered,
+-- its name goes in front of its sensors' labels ("Device-> Label")
+
 local function readSensors()
    local sensors = system.getSensors()
+   local dev = ""
    for _, sensor in ipairs(sensors) do
       if (sensor.label ~= "") then
-	 table.insert(sensorLalist, sensor.label)
-	 table.insert(sensorIdlist, sensor.id)
-	 table.insert(sensorPalist, sensor.param)
+	 if sensor.param == 0 then
+	    dev = sensor.label
+	 else
+	    table.insert(sensorLalist, dev .. "-> " .. sensor.label)
+	    table.insert(sensorIdlist, sensor.id)
+	    table.insert(sensorPalist, sensor.param)
+	 end
       end
    end
    spdSe = 1
@@ -398,6 +411,9 @@ local function init()
    shortAnn = (shortAnn == "true") -- convert back to boolean here
    if VrefSpd < 1 then VrefSpd = 1 end -- 0 was allowed before 2.3
    if not unitsList[unitsIdx] then unitsIdx = 1 end
+   -- before 2.4 a device's own entry (param 0, no value) could be chosen:
+   -- take it as no sensor, so the menu shows "..." to choose again
+   if spdSePa == 0 then spdSeId = 0 end
 
    system.registerForm(1, MENU_APPS, "Speed Announcer", initForm)
 
@@ -419,7 +435,7 @@ end
 
 --------------------------------------------------------------------------------
 
-SpdAnnVersion = "2.3"
+SpdAnnVersion = "2.4"
 
 collectgarbage()
 

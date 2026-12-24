@@ -1,3 +1,20 @@
+# Release Notes for Version 2.4 of DFM-SpdA
+
+DFM-SpdA (Speed Announcer) speaks the model's speed at intervals that
+shorten as the speed changes, calls the speed every few seconds below
+Vref, and warns of overspeed and stall.
+
+Version 2.4 follows 2.3. Your settings are kept.
+
+## Fixed
+
+- **Sensor menu.** The menu listed each telemetry device's name on a
+  line of its own, above its sensors. That line has no value: choosing
+  it gave no speed and no announcements. The menu now lists the sensors
+  as in the other DFM apps, "Device-> Sensor", and the device lines
+  are gone. If a device line was chosen before, the menu now shows "..." and the telemetry window
+  "---": choose the speed sensor again.
+
 # Release Notes for Version 2.3 of DFM-SpdA
 
 DFM-SpdA (Speed Announcer) speaks the model's speed at intervals that

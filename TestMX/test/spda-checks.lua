@@ -1,5 +1,5 @@
 --[[
-   spda-checks.lua: checks of DFM-SpdA 2.3's logic, on stubs of
+   spda-checks.lua: checks of DFM-SpdA 2.4's logic, on stubs of
    system/form/lcd/io.
 
    Each case loads DFM-SpdA.lua fresh with its own pSave values, sensor,
@@ -185,8 +185,23 @@ check("continuous: calls below Vref/2 every 2 s without unit",
 
 -- 7 sensor menu entry found by ID
 r = run{}
-check("sensor box shows the saved sensor", r.boxes[1] and r.boxes[1].list[r.boxes[1].idx] == "Speed",
+check("sensor box shows the saved sensor as Device-> Label",
+      r.boxes[1] and r.boxes[1].list[r.boxes[1].idx] == "Dev-> Speed",
       r.boxes[1] and tostring(r.boxes[1].idx))
+do
+   local devLine = false
+   for _, l in ipairs(r.boxes[1] and r.boxes[1].list or {}) do
+      if l == "Dev" or l == "Dev-> Dev" then devLine = true end
+   end
+   check("device's own entry (param 0) not offered", not devLine and #r.boxes[1].list == 3,
+	 r.boxes[1] and table.concat(r.boxes[1].list, ", "))
+end
+-- a device entry chosen before 2.4: no sensor, "..." and "---"
+r = run{saved = {spdSePa = 0}, profile = {{3000, 30}}}
+check("saved device entry: menu shows ...", r.boxes[1] and r.boxes[1].idx == 1,
+      r.boxes[1] and tostring(r.boxes[1].idx))
+check("saved device entry: window shows ---", r.draws[1] and r.draws[1].s == "--- mph",
+      r.draws[1] and r.draws[1].s)
 r = run{saved = {spdSeId = 0, spdSePa = 0}}
 check("no sensor chosen: ...", r.boxes[1] and r.boxes[1].idx == 1, r.boxes[1] and tostring(r.boxes[1].idx))
 
