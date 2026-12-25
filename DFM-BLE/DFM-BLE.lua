@@ -95,6 +95,11 @@ local PHONE_PLAY = 1        -- FromPhone type: play a file
 local PHONE_MANEUVER = 2    -- FromPhone type: the maneuver being flown
 local PHONE_VIBRATE = 3     -- FromPhone type: system.vibration's arguments
 local DEBUG_PHONE = false   -- true: print every message from the phone, in hex
+-- true, for a bench test of the ESP32's deep sleep: nothing is sent to it,
+-- though its power stays on, as if DFM-BLE had stopped without destroy().
+-- It sleeps after 10 s; we wake it; again and again. The telemetry window
+-- counts the sleeps and starts. Never true in a release.
+local TEST_SLEEP = false
 local FILE_DIR = "/Apps/DFM-BLE/Audio/" -- the sound files, as in the other DFM apps
 local MAX_PHONE_FRAME = 7 + 33    -- a type byte and 32 bytes of data
 local PROTOCOL_VERSION = 1
@@ -202,7 +207,7 @@ local needReset = true
 local rescanWanted = true -- read the sensor list on the next loop
 local lastSend, lastStick, lastDescribe, lastScan
 
-local esp = {seen = nil, phone = ST_NO_PHONE, errors = 0, starts = 0,
+local esp = {seen = nil, phone = ST_NO_PHONE, errors = 0, starts = 0, sleeps = 0,
 	     onSince = 0, lastWake = nil, wakeTold = false}
 local stats = {sent = 0, writeErrors = 0, valuesPerSec = 0, fromPhone = 0}
 local valueCount, valueCountStart = 0, 0
@@ -640,6 +645,7 @@ local function handleStatus(code)
    elseif code == ST_SLEEPING then
       -- it heard nothing from us for 10 s, yet we are running: wake it
       maneuverOff("ESP32 asleep")
+      esp.sleeps = esp.sleeps + 1
       print(appName .. ": ESP32 going to sleep; waking it")
       wakeEsp(esp.seen)
    end
@@ -1156,6 +1162,9 @@ end
 -- DS-24 II's big window is 150 x 68, so usually MINI there).
 local function printTele(w, h)
    local line1 = "ESP32 " .. espText()
+   if TEST_SLEEP then
+      line1 = string.format("Sleep test: %d sleeps, %d starts", esp.sleeps, esp.starts)
+   end
    if h < 40 then
       lcd.drawText(4, (h - lcd.getTextHeight(FONT_MINI)) // 2,
 		   (esp.phone == ST_RECEIVING and "Phone receiving" or line1),
@@ -1190,6 +1199,7 @@ local function loop()
    endPulses(now)
    followPowerSwitch()
    checkAwake(now)
+   if TEST_SLEEP then return end
    updateOwnTimers(now)
    if esp.seen and now - esp.seen > ESP_TIMEOUT_MS then maneuverOff("ESP32 silent") end
    if not sid or not espOn then return end
