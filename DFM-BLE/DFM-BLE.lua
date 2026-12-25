@@ -22,7 +22,8 @@
      0x23 Values    id(i4) count, count x [param dec raw(i4)]
    The ESP32 answers with 0xFF 0xA2 0x00 0x06 code 0xAA:
      0x20 phone connected, 0x21 no phone, 0x22 phone receiving (these three
-     also every 5 s as a heartbeat), 0x23 link error, 0x24 ESP32 started.
+     also every 5 s as a heartbeat), 0x23 link error, 0x24 ESP32 started,
+     0x25 ESP32 going into deep sleep (no frame from us for 10 s).
    and passes on what the phone (the iOS app) writes, in a frame as above,
    always with a CRC:
      0x30 FromPhone type data
@@ -67,6 +68,15 @@
           on at every start, off when the app exits
      0.21 the iOS app can shake a stick (FromPhone type 3), with the
           arguments of system.vibration
+     0.22 an optional "ESP32 power switch": when assigned, it alone turns
+          the board on and off (on above 0.5, the direction it was moved
+          when assigned); without one, the menu checkbox as in 0.20.
+          Power on gpio 7 and 8 together, on every TX: the DS-24 II's swap
+          (0.19) is a firmware bug JETI will fix, so no type or version test.
+          The ESP32 sleeps after 10 s without frames, in case the app
+          stopped without destroy();
+          DFM-BLE wakes it with the reboot line
+          when it hears nothing for 7 s, and at once on "going to sleep"
 
    -----------------------------------------------------------------------------
    Released under MIT license by DFM 2026
@@ -76,7 +86,7 @@
 --]]
 
 local appName = "DFM-BLE"
-local appVersion = "0.21"
+local appVersion = "0.22"
 
 local HEAD, FOOT = 0xEE, 0xBB
 local CMD_RESET, CMD_MODEL, CMD_DESCRIBE, CMD_VALUES = 0x20, 0x21, 0x22, 0x23
@@ -91,7 +101,7 @@ local PROTOCOL_VERSION = 1
 local FMT_CRC = 0x20
 
 local ST_CONNECTED, ST_NO_PHONE, ST_RECEIVING = 0x20, 0x21, 0x22
-local ST_LINK_ERROR, ST_STARTED = 0x23, 0x24
+local ST_LINK_ERROR, ST_STARTED, ST_SLEEPING = 0x23, 0x24, 0x25
 
 local BAUD = 115200
 local SEND_MS = 200         -- values, about JETI's sensor update rate
@@ -99,6 +109,8 @@ local STICK_MS = 100        -- the sticks, faster: the iOS app draws them live
 local DESCRIBE_MS = 10000   -- labels again, so a rebooted ESP32 recovers
 local RESCAN_EMPTY_MS = 5000 -- look for sensors again while there are none
 local ESP_TIMEOUT_MS = 12000 -- no heartbeat for this long: ESP32 not answering
+local WAKE_MS = 7000        -- no status for this long (heartbeat 5 s): pulse the
+                            -- reboot line, which wakes a sleeping ESP32
 local MAX_VALUES = 32       -- per sensor, the size of the ESP32's table
 local MAX_LABEL, MAX_UNIT = 31, 7
 
@@ -190,7 +202,8 @@ local needReset = true
 local rescanWanted = true -- read the sensor list on the next loop
 local lastSend, lastStick, lastDescribe, lastScan
 
-local esp = {seen = nil, phone = ST_NO_PHONE, errors = 0, starts = 0}
+local esp = {seen = nil, phone = ST_NO_PHONE, errors = 0, starts = 0,
+	     onSince = 0, lastWake = nil, wakeTold = false}
 local stats = {sent = 0, writeErrors = 0, valuesPerSec = 0, fromPhone = 0}
 local valueCount, valueCountStart = 0, 0
 
@@ -208,9 +221,15 @@ local maneuver = {place = -1, figure = 0, name = ""}
 local gpioTimer = {}  -- pin -> time to end its pulse
 -- The ESP32 board's power enable is P3-3. On a DC/DS-24 that is gpio 7, as
 -- JETI's Lua API 1.7 says; on a DS-24 II gpio 7 comes out on P3-4 and gpio 8
--- on P3-3 (measured 2026-12-11), so the II uses 8. Set in init.
-local powerPin = 7
+-- on P3-3 (measured 2026-12-11). JETI confirmed that is a firmware bug,
+-- to be fixed in a later version. So both are driven, together: one of
+-- them is P3-3 whichever TX and firmware it is, and the other is P3-4,
+-- which the bridge board (AviatorTxBoardTwoConn Rev F) leaves unconnected.
+local POWER_PINS = {7, 8}
 local espOn = true    -- board power, from the menu; not saved: on at every start
+local powerSw         -- the pilot's power switch, saved; nil: the menu decides
+local powerLabel      -- the main menu's "on/off, by switch" label, while shown
+local powerShown      -- the text it shows
 
 --------------------------------------------------------------------------------
 -- frames
@@ -597,6 +616,8 @@ end
 --------------------------------------------------------------------------------
 -- replies from the ESP32
 
+local wakeEsp -- defined with the GPIO lines below
+
 local function maneuverOff(why)
    if maneuver.place ~= -1 then
       print(appName .. ": maneuver " .. maneuver.place .. " ended (" .. why .. ")")
@@ -606,6 +627,7 @@ end
 
 local function handleStatus(code)
    esp.seen = system.getTimeCounter()
+   if code ~= ST_SLEEPING then esp.wakeTold = false end
    if code == ST_CONNECTED or code == ST_NO_PHONE or code == ST_RECEIVING then
       esp.phone = code
       if code == ST_NO_PHONE then maneuverOff("phone gone") end
@@ -615,6 +637,11 @@ local function handleStatus(code)
       esp.starts = esp.starts + 1
       needReset = true -- it has an empty table: send everything again now
       maneuverOff("ESP32 restarted")
+   elseif code == ST_SLEEPING then
+      -- it heard nothing from us for 10 s, yet we are running: wake it
+      maneuverOff("ESP32 asleep")
+      print(appName .. ": ESP32 going to sleep; waking it")
+      wakeEsp(esp.seen)
    end
 end
 
@@ -746,8 +773,9 @@ end
 --------------------------------------------------------------------------------
 -- GPIO lines to the ESP32 board (as in DFM-HUD)
 --   6 -> ESP32 D0 = reboot, 5 -> ESP32 D2 = OTA: a 500 ms high pulse
---   powerPin -> board power (P3-3: 7 on a DS-24, 8 on a DS-24 II):
---   high = on; switched in the menu, off when the app exits
+--   7 and 8 -> board power (P3-3 is one of them, see POWER_PINS):
+--   high = on; switched by the power switch if one is assigned, else in
+--   the menu; off when the app exits, whatever the switch says
 -- Pins as DFM-HUD uses them with the HUD board. DFM-HUD's comment names
 -- D2 for reboot, but the working HUD firmware restarts on D0 and starts
 -- OTA on D2, so that comment has the pin names swapped.
@@ -755,6 +783,28 @@ end
 local function pulse(pin, level)
    gpio.write(pin, level)
    gpioTimer[pin] = system.getTimeCounter() + 500
+end
+
+-- The reboot line high for 500 ms: restarts a running ESP32, wakes a
+-- sleeping one.
+function wakeEsp(now)
+   if not gpioTimer[6] then pulse(6, 1) end
+   esp.lastWake = now
+end
+
+-- A board that is on but says nothing: maybe asleep (DFM-BLE was stopped
+-- for 10 s and the power stayed on), so wake it, every WAKE_MS.
+local function checkAwake(now)
+   if not espOn then return end
+   local since = esp.lastWake or esp.seen or esp.onSince
+   if esp.seen and esp.seen - since > 0 then since = esp.seen end
+   if now - since < WAKE_MS then return end
+   if not esp.wakeTold then
+      print(appName .. ": nothing from the ESP32 for " .. WAKE_MS // 1000 ..
+	       " s: reboot line pulsed (wakes it if asleep)")
+      esp.wakeTold = true
+   end
+   wakeEsp(now)
 end
 
 local function endPulses(now)
@@ -774,12 +824,34 @@ local function setEspPower(on)
       gpioTimer = {}
       maneuverOff("ESP32 off")
    end
-   gpio.write(powerPin, on and 1 or 0)
+   for _, pin in ipairs(POWER_PINS) do gpio.write(pin, on and 1 or 0) end
    -- forget the old status, and send everything again when it is back
    esp.seen, esp.phone = nil, nil
+   esp.onSince, esp.lastWake, esp.wakeTold = system.getTimeCounter(), nil, false
    rxBuf = ""
    stats.valuesPerSec = 0
    needReset = true
+end
+
+-- The power switch's position: true (on), false (off), nil if there is
+-- none. On above 0.5, not 0: the direction a switch is moved when it is
+-- assigned reads 1, and a 3-position switch's middle reads 0.
+local function powerSwitchOn()
+   if not powerSw then return nil end
+   local v = system.getInputsVal(powerSw)
+   return v ~= nil and v > 0.5
+end
+
+local function powerSwitchText()
+   return (espOn and "on" or "off") .. ", by switch"
+end
+
+-- Follows the power switch, if there is one: called every loop
+local function followPowerSwitch()
+   local on = powerSwitchOn()
+   if on == nil or on == espOn then return end
+   setEspPower(on)
+   print(appName .. ": ESP32 power " .. (on and "on" or "off") .. " (switch)")
 end
 
 --------------------------------------------------------------------------------
@@ -815,6 +887,7 @@ end
 local formPage = 1
 
 local function closeForm()
+   powerLabel = nil
 end
 local valueTop = 1 -- first row shown on the values page
 
@@ -866,6 +939,10 @@ local function drawScrollBar(w, h, top, fit, total)
 end
 
 local function printForm(w, h)
+   if powerLabel and powerShown ~= powerSwitchText() then
+      powerShown = powerSwitchText() -- the main menu: the switch was moved
+      form.setProperties(powerLabel, {label = powerShown})
+   end
    if formPage ~= 2 then return end
    local rows = valueRows()
    if #rows == 0 then
@@ -904,6 +981,7 @@ end
 
 local function initForm(sub)
    formPage = sub or 1
+   powerLabel = nil
    if formPage == 2 then
       form.setTitle("Values sent")
       form.setButton(5, "Back", ENABLED)
@@ -1021,12 +1099,28 @@ local function initForm(sub)
    end
 
    form.addRow(2)
-   form.addLabel({label = "ESP32 power", width = 220})
-   local powerBox
-   powerBox = form.addCheckbox(espOn, function(value)
-	 setEspPower(not value)
-	 form.setValue(powerBox, espOn)
+   form.addLabel({label = "ESP32 power switch"})
+   form.addInputbox(powerSw, true, function(item)
+	 local info = item and system.getSwitchInfo(item)
+	 powerSw = info and info.assigned and item or nil
+	 system.pSave("powerSw", powerSw) -- nil deletes it
+	 followPowerSwitch() -- none: the power stays as it is, for the menu
+	 form.reinit(1)
    end)
+
+   form.addRow(2)
+   if powerSw then
+      form.addLabel({label = "ESP32 power"})
+      powerShown = powerSwitchText()
+      powerLabel = form.addLabel({label = powerShown, alignRight = true})
+   else
+      form.addLabel({label = "ESP32 power", width = 220})
+      local powerBox
+      powerBox = form.addCheckbox(espOn, function(value)
+	    setEspPower(not value)
+	    form.setValue(powerBox, espOn)
+      end)
+   end
 
    form.addRow(1)
    form.addLink(function()
@@ -1094,6 +1188,8 @@ end
 local function loop()
    local now = system.getTimeCounter()
    endPulses(now)
+   followPowerSwitch()
+   checkAwake(now)
    updateOwnTimers(now)
    if esp.seen and now - esp.seen > ESP_TIMEOUT_MS then maneuverOff("ESP32 silent") end
    if not sid or not espOn then return end
@@ -1134,10 +1230,10 @@ end
 local function init()
    local devType, emflag = system.getDeviceType()
    emulator = emflag ~= 0
-   if devType and string.find(devType, "II", 1, true) then powerPin = 8 end
-   print(appName .. ": " .. tostring(devType) .. ", ESP32 power on gpio " .. powerPin)
+   print(appName .. ": " .. tostring(devType) .. ", ESP32 power on gpio 7 and 8")
    crcFn, crcSource = chooseCrc()
    ctlOn = system.pLoad("ctlOn", 1) == 1
+   powerSw = system.pLoad("powerSw")
    for i, input in ipairs(INPUTS) do setSwitch(i, system.pLoad(input.key)) end
    -- 0.11-0.12's brake and gear switches are dropped (slots replace them)
    system.pSave("swBrake", nil)
@@ -1159,10 +1255,15 @@ local function init()
 
    gpio.mode(5, "out-pp")
    gpio.mode(6, "out-pp")
-   gpio.mode(powerPin, "out-pp")
+   for _, pin in ipairs(POWER_PINS) do gpio.mode(pin, "out-pp") end
    gpio.write(5, 0)
    gpio.write(6, 0)
-   setEspPower(true)
+   -- the switch, if there is one, from the start: off means never on
+   local sw = powerSwitchOn()
+   setEspPower(sw == nil or sw)
+   if sw ~= nil then
+      print(appName .. ": ESP32 power " .. (sw and "on" or "off") .. " (switch)")
+   end
 
    openPort(choosePort())
 
@@ -1175,7 +1276,6 @@ local function init()
    if not (okM and okF) then
       print(appName .. ": log variables not registered (a log open, or the TX's 24 used)")
    end
-   print(system.getDateTime().year)
 end
 
 local function destroy()
